@@ -1,0 +1,80 @@
+<Window x:Class="SlotifyBantay.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Slotify Bantay — Settings"
+        Width="560" SizeToContent="Height" ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen" FontSize="13" Background="White">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="820">
+        <StackPanel Margin="20,8,20,18">
+
+            <!-- 1. Bot token -->
+            <TextBlock Style="{StaticResource SectionTitle}" Text="1. Telegram bot" />
+            <TextBlock Style="{StaticResource Hint}"
+                       Text="Gumawa ng bot sa Telegram gamit ang @BotFather (/newbot), tapos i-paste dito ang token na ibinigay niya." />
+            <DockPanel Margin="0,8,0,0">
+                <Button x:Name="ClearTokenButton" DockPanel.Dock="Right" Content="Alisin" Margin="0" Click="ClearToken_Click" />
+                <Button x:Name="SaveTokenButton" DockPanel.Dock="Right" Content="I-save" Click="SaveToken_Click" />
+                <PasswordBox x:Name="TokenBox" Margin="0,0,8,0" Padding="4" />
+            </DockPanel>
+            <TextBlock x:Name="TokenStatus" Margin="0,6,0,0" TextWrapping="Wrap" />
+
+            <!-- 2. Pairing -->
+            <TextBlock Style="{StaticResource SectionTitle}" Text="2. I-pair ang phone (o group)" />
+            <TextBlock Style="{StaticResource Hint}"
+                       Text="Pindutin ang button, tapos i-send sa bot ang /pair at ang code. 10 minutes lang ang bisa ng code." />
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <Button x:Name="PairButton" Content="Gumawa ng pairing code" Click="Pair_Click" />
+                <TextBlock x:Name="PairCode" FontSize="26" FontFamily="Consolas" FontWeight="Bold"
+                           VerticalAlignment="Center" Margin="8,0,0,0" />
+            </StackPanel>
+            <TextBlock x:Name="PairHint" Margin="0,6,0,0" TextWrapping="Wrap" />
+
+            <!-- 3. Paired chats -->
+            <TextBlock Style="{StaticResource SectionTitle}" Text="3. Mga naka-pair (max 3)" />
+            <ItemsControl x:Name="ChatList">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel Margin="0,2">
+                            <Button DockPanel.Dock="Right" Content="Remove" Margin="0" Padding="8,2"
+                                    Tag="{Binding ChatId}" Click="RemoveChat_Click" />
+                            <TextBlock VerticalAlignment="Center" Text="{Binding Display}" />
+                        </DockPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock x:Name="NoChats" Style="{StaticResource Hint}" Text="Wala pa." />
+
+            <!-- 4. Test -->
+            <TextBlock Style="{StaticResource SectionTitle}" Text="4. Subukan" />
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="TestButton" Content="Mag-send ng test message" Click="Test_Click" />
+                <TextBlock x:Name="TestResult" VerticalAlignment="Center" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <!-- Status -->
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Status" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="130" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="Telegram:" />
+                <TextBlock Grid.Row="0" Grid.Column="1" x:Name="TelegramStatus" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="1" Text="Naka-queue:" />
+                <TextBlock Grid.Row="1" Grid.Column="1" x:Name="QueueStatus" />
+                <TextBlock Grid.Row="2" Text="Slotify database:" />
+                <TextBlock Grid.Row="2" Grid.Column="1" x:Name="DbStatus" TextWrapping="Wrap" />
+                <TextBlock Grid.Row="3" Text="Slotify server app:" />
+                <TextBlock Grid.Row="3" Grid.Column="1" x:Name="ServerStatus" />
+            </Grid>
+
+            <Border Margin="0,16,0,0" Padding="10" Background="#F3F6FA" CornerRadius="4">
+                <TextBlock Style="{StaticResource Hint}"
+                           Text="Paalala: dadaan sa Telegram servers ang mga mensahe. Pangalan ng PC, halaga ng kita at oras lang ang ipinapadala; walang pangalan ng customer, walang tinype sa PC, at walang IP address. Read-only ang Bantay: hindi nito kayang baguhin ang Slotify." />
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

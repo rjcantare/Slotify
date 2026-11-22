@@ -26,9 +26,14 @@ public sealed class TelegramApiException(int errorCode, string description, Time
     public string Description { get; } = description;
     public TimeSpan? RetryAfter { get; } = retryAfter;
 
-    /// <summary>Retrying won't help this chat (bot blocked, chat gone, kicked from group).</summary>
+    /// <summary>
+    /// Retrying won't help this chat: bot blocked, chat gone, kicked from group, or the group
+    /// was upgraded to a supergroup (new chat id; the owner re-pairs the group).
+    /// </summary>
     public bool IsPermanentForChat => ErrorCode == 403 ||
-        (ErrorCode == 400 && Description.Contains("chat not found", StringComparison.OrdinalIgnoreCase));
+        (ErrorCode == 400 &&
+         (Description.Contains("chat not found", StringComparison.OrdinalIgnoreCase) ||
+          Description.Contains("upgraded to a supergroup", StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>The token itself is wrong or revoked.</summary>
     public bool IsUnauthorized => ErrorCode == 401;
@@ -53,8 +58,9 @@ public sealed class TelegramClient : ITelegramClient
     public TelegramClient(HttpClient http, string token)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(token);
+        // Shared HttpClient: never mutate it (properties lock after the first request).
+        // Each call has its own timeout below, always shorter than HttpClient's 100 s default.
         _http = http;
-        _http.Timeout = Timeout.InfiniteTimeSpan; // per-call timeouts below; long poll needs > 100 s default sometimes
         _token = token.Trim();
     }
 

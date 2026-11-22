@@ -46,7 +46,7 @@ public sealed class BantayServiceTests : IDisposable
             var result = await svc.SaveTokenAsync("  " + GoodToken + "  ");
 
             Assert.True(result.Ok);
-            Assert.Equal("Bot: @TestShopBot ✅", result.Message);
+            Assert.Equal("Bot: @TestShopBot ✓", result.Message);
             Assert.True(svc.HasToken);
             Assert.Same(_telegram, svc.CurrentClient);
             Assert.Equal(GoodToken, _tokensUsed.Last());

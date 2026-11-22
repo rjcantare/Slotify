@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <!-- Only for System.Windows.Forms.NotifyIcon (WPF has no tray icon). -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <Version>0.1.0</Version>
+    <AssemblyName>SlotifyBantay</AssemblyName>
+    <ApplicationIcon>..\RentalServer\Slotify.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WinForms + WPF both define Application, MessageBox, etc. Keep WinForms types fully qualified. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Linked, not copied: same icon as the Slotify server, no change to that project. -->
+    <Resource Include="..\RentalServer\Slotify.ico" Link="Slotify.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SlotifyBantay.Core\SlotifyBantay.Core.csproj" />
+  </ItemGroup>
+
+</Project>

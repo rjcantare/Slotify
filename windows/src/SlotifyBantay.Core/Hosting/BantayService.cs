@@ -131,7 +131,7 @@ public sealed partial class BantayService : IAsyncDisposable
         _client = candidate;
         _options.Log.Info($"Bot token saved for @{me.Username}.");
         Changed?.Invoke(this, EventArgs.Empty);
-        return new TokenSaveResult(true, $"Bot: @{me.Username} ✅");
+        return new TokenSaveResult(true, $"Bot: @{me.Username} ✓");
     }
 
     public async Task ClearTokenAsync(CancellationToken ct = default)

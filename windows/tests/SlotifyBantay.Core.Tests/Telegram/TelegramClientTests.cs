@@ -98,6 +98,18 @@ public sealed class TelegramClientTests
     }
 
     [Fact]
+    public async Task Group_upgraded_to_supergroup_is_permanent_for_the_old_chat_id()
+    {
+        var handler = new StubHandler(_ => Json(HttpStatusCode.BadRequest,
+            """{"ok":false,"error_code":400,"description":"Bad Request: group chat was upgraded to a supergroup chat","parameters":{"migrate_to_chat_id":-1001234}}"""));
+        var client = new TelegramClient(new HttpClient(handler), Token);
+
+        var ex = await Assert.ThrowsAsync<TelegramApiException>(() => client.SendMessageAsync(-555, "hi"));
+
+        Assert.True(ex.IsPermanentForChat);
+    }
+
+    [Fact]
     public async Task Bad_token_is_unauthorized()
     {
         var handler = new StubHandler(_ => Json(HttpStatusCode.Unauthorized,
