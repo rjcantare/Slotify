@@ -33,6 +33,15 @@ public sealed class StateRepository(BantayDatabase db)
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
+    /// <summary>Only for switching to a different bot, whose update ids are unrelated.</summary>
+    public async Task ResetTelegramOffsetAsync(CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "UPDATE bantay_state SET telegram_offset = 0 WHERE id = 1;";
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
     public async Task<DateTimeOffset?> GetLastAliveAtAsync(CancellationToken ct = default)
     {
         await using var conn = await db.OpenAsync(ct);
