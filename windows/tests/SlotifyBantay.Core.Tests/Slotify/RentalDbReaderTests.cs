@@ -151,12 +151,29 @@ public sealed class RentalDbReaderTests : IDisposable
     public async Task Reading_does_not_modify_rental_db()
     {
         var rental = await SlotifyRentalDb.CreateAsync(_dir.File("rental.db"));
-        var before = File.GetLastWriteTimeUtc(rental.Path);
-        var size = new FileInfo(rental.Path).Length;
+        await rental.AddCoinAsync("pc-01", 5, DateTimeOffset.UtcNow);
+        // Close the "server" connections first so their WAL checkpoint lands before we measure
+        // (other tests clearing the global pool would otherwise checkpoint mid-test).
+        SqliteConnection.ClearAllPools();
+        var before = Hash(rental.Path);
 
         await new RentalDbReader(rental.Path, TimeProvider.System).ReadSnapshotAsync();
+        await SchemaGuard.CheckAsync(rental.Path);
 
-        Assert.Equal(size, new FileInfo(rental.Path).Length);
-        Assert.Equal(before, File.GetLastWriteTimeUtc(rental.Path));
+        Assert.Equal(before, Hash(rental.Path));
+        Assert.False(File.Exists(rental.Path + "-wal") && new FileInfo(rental.Path + "-wal").Length > 0);
+    }
+
+    private static string Hash(string path) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path)));
+
+    [Fact]
+    public void Live_remaining_handles_bad_timestamp_and_future_anchor()
+    {
+        var now = new DateTimeOffset(2026, 11, 22, 7, 0, 0, TimeSpan.Zero);
+
+        Assert.Equal(300, RentalDbReader.LiveRemaining(300, "not-a-date", now));
+        Assert.Equal(300, RentalDbReader.LiveRemaining(300, "2026-11-22T07:00:05.000Z", now)); // clock skew
+        Assert.Equal(240, RentalDbReader.LiveRemaining(300, "2026-11-22T06:59:00.000Z", now));
     }
 }
