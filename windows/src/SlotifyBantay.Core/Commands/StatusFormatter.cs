@@ -4,8 +4,10 @@ using SlotifyBantay.Core.Slotify;
 
 namespace SlotifyBantay.Core.Commands;
 
+/// <param name="Note">Optional last line, e.g. why the data may be stale.</param>
 public sealed record StatusInput(
-    DateTimeOffset Now, TimeZoneInfo Zone, SchemaCheckResult Schema, ShopDbSnapshot? Snapshot, bool ServerRunning);
+    DateTimeOffset Now, TimeZoneInfo Zone, SchemaCheckResult Schema, ShopDbSnapshot? Snapshot, bool ServerRunning,
+    string? Note = null);
 
 /// <summary>Pure text builder for /status. No I/O, so every branch is unit-tested.</summary>
 public static class StatusFormatter
@@ -35,6 +37,7 @@ public static class StatusFormatter
             sb.Append('\n').Append("Kita ngayong araw: ").Append(Text.Pesos(input.Snapshot.CoinsTodayPesos));
         }
 
+        if (input.Note is not null) sb.Append("\n\n").Append(input.Note);
         return sb.ToString();
     }
 

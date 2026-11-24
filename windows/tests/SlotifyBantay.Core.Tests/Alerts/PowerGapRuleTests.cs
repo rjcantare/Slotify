@@ -28,6 +28,16 @@ public sealed class PowerGapRuleTests
     }
 
     [Fact]
+    public void Each_gap_is_its_own_event_for_dedup()
+    {
+        var first = PowerGapRule.Evaluate(Local(13, 5), Local(8, 0), Local(13, 31), FakeTimeProvider.Manila);
+        var second = PowerGapRule.Evaluate(Local(13, 33), Local(8, 0), Local(13, 40), FakeTimeProvider.Manila);
+
+        Assert.NotEqual(first!.DedupKey, second!.DedupKey);
+        Assert.StartsWith("A4a:", first.DedupKey);
+    }
+
+    [Fact]
     public void Short_gaps_and_first_run_are_silent()
     {
         Assert.Null(PowerGapRule.Evaluate(Local(13, 5), Local(13, 6), Local(13, 6).AddSeconds(50), FakeTimeProvider.Manila));

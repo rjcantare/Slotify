@@ -180,16 +180,21 @@ public static class PowerGapRule
         if (bootedAt > last)
         {
             if (bootedAt - last < Threshold) return null;
-            return new Alert(AlertCode.A4a, "A4a",
+            return new Alert(AlertCode.A4a, GapKey(last),
                 $"🔌 Naka-off ang server PC mula {When(last, bootedAt, zone)} hanggang {Text.LocalTime(bootedAt, zone)} ({AlertRules.Minutes(bootedAt - last)}). Brownout?",
                 true, now);
         }
 
         if (now - last < Threshold) return null;
-        return new Alert(AlertCode.A4a, "A4a",
+        return new Alert(AlertCode.A4a, GapKey(last),
             $"⏸ Hindi nakabantay ang Bantay mula {When(last, now, zone)} hanggang {Text.LocalTime(now, zone)} ({AlertRules.Minutes(now - last)}). Naka-sleep ang PC o sarado ang Bantay.",
             true, now);
     }
+
+    // A gap is a one-off event, not a repeating state: key it by when it began so two separate
+    // gaps (off at noon, asleep at 3 PM) are both reported, but a re-check of the same gap is not.
+    private static string GapKey(DateTimeOffset lastAlive) =>
+        "A4a:" + lastAlive.UtcDateTime.ToString("yyyyMMddTHHmmss", CultureInfo.InvariantCulture);
 
     /// <summary>Start time, with "kahapon" or the date when it isn't the same local day as the end.</summary>
     private static string When(DateTimeOffset start, DateTimeOffset end, TimeZoneInfo zone)

@@ -23,11 +23,16 @@ public sealed class ServerProcessProbe(string processName = ServerProcessProbe.D
 }
 
 /// <summary>
-/// /status for week 1: schema guard → read-only snapshot of rental.db → text.
-/// Week 2 swaps the station/session part for live MQTT state.
+/// /status: schema guard → read-only rental.db snapshot (names, coins) → live MQTT overlay
+/// (online, time left, coin box) when connected → text. With MQTT down it says so and uses the DB.
 /// </summary>
-public sealed class ShopStatusProvider(string rentalDbPath, TimeProvider clock, IServerProcessProbe probe) : IStatusProvider
+public sealed class ShopStatusProvider(
+    string rentalDbPath, TimeProvider clock, IServerProcessProbe probe,
+    Live.ShopState? live = null, Func<bool>? mqttConnected = null) : IStatusProvider
 {
+    public const string MqttDownNote =
+        "⚠️ Hindi konektado ang Bantay sa MQTT broker, kaya galing sa database ang status (baka luma).";
+
     public async Task<string> BuildStatusAsync(CancellationToken ct = default)
     {
         var schema = await SchemaGuard.CheckAsync(rentalDbPath, ct);
@@ -44,6 +49,20 @@ public sealed class ShopStatusProvider(string rentalDbPath, TimeProvider clock, 
             }
         }
 
-        return StatusFormatter.Format(new StatusInput(clock.GetUtcNow(), clock.LocalTimeZone, schema, snapshot, probe.IsRunning()));
+        string? note = null;
+        if (live is not null && mqttConnected is not null)
+        {
+            if (mqttConnected())
+            {
+                if (snapshot is not null) snapshot = Live.ShopState.Overlay(snapshot, live, clock.GetUtcNow());
+            }
+            else
+            {
+                note = MqttDownNote;
+            }
+        }
+
+        return StatusFormatter.Format(new StatusInput(
+            clock.GetUtcNow(), clock.LocalTimeZone, schema, snapshot, probe.IsRunning(), note));
     }
 }

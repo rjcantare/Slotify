@@ -1,4 +1,7 @@
+using SlotifyBantay.Core.Alerts;
 using SlotifyBantay.Core.Commands;
+using SlotifyBantay.Core.Live;
+using SlotifyBantay.Core.Mqtt;
 using SlotifyBantay.Core.Logging;
 using SlotifyBantay.Core.Outbox;
 using SlotifyBantay.Core.Storage;
@@ -21,7 +24,8 @@ public sealed record HostTimings(
 /// Runs Bantay's background loops until cancelled:
 /// 1. Telegram updates (long poll) → pairing / commands.
 /// 2. Outbox sender (every few seconds, or right away when something is queued).
-/// 3. Heartbeat: last_alive_at, used in week 2 for the "shop PC was off" alert (A4a).
+/// 3. Heartbeat: last_alive_at. A gap between beats = the PC slept (A4a).
+/// 4. (week 2) Alert engine and the listen-only MQTT watcher.
 /// No loop is allowed to die on an exception; it logs, waits and tries again.
 /// </summary>
 public sealed class BantayHost(
@@ -32,7 +36,10 @@ public sealed class BantayHost(
     StateRepository state,
     TimeProvider clock,
     IBantayLog log,
-    HostTimings timings)
+    HostTimings timings,
+    BantayEngine? engine = null,
+    MqttWatcher? watcher = null,
+    EngineTimings? engineTimings = null)
 {
     private readonly SemaphoreSlim _wakeSender = new(0, int.MaxValue);
     private ITelegramClient? _knownClient;
@@ -50,10 +57,22 @@ public sealed class BantayHost(
         outbox.Enqueued += OnEnqueued;
         try
         {
-            await Task.WhenAll(
+            if (engine is not null)
+            {
+                // A4a must read last_alive_at BEFORE the heartbeat overwrites it.
+                try { await engine.CheckPowerGapAsync(await state.GetLastAliveAtAsync(ct), ct); }
+                catch (Exception ex) when (ex is not OperationCanceledException) { log.Error("Startup power-gap check failed", ex); }
+            }
+
+            var loops = new List<Task>
+            {
                 Guarded("updates", UpdateLoopAsync, ct),
                 Guarded("sender", SendLoopAsync, ct),
-                Guarded("heartbeat", HeartbeatLoopAsync, ct));
+                Guarded("heartbeat", HeartbeatLoopAsync, ct),
+            };
+            if (engine is not null) loops.Add(Guarded("engine", c => engine.RunAsync(engineTimings ?? EngineTimings.Production, c), ct));
+            if (watcher is not null) loops.Add(Guarded("mqtt", watcher.RunAsync, ct));
+            await Task.WhenAll(loops);
         }
         finally
         {
@@ -127,9 +146,17 @@ public sealed class BantayHost(
 
     private async Task HeartbeatLoopAsync(CancellationToken ct)
     {
+        DateTimeOffset? previous = null;
         while (!ct.IsCancellationRequested)
         {
-            await state.SetLastAliveAtAsync(clock.GetUtcNow(), ct);
+            var now = clock.GetUtcNow();
+            if (engine is not null && previous is { } prev && now - prev >= PowerGapRule.Threshold)
+            {
+                await engine.CheckPowerGapAsync(prev, ct); // beats stopped: the PC slept
+            }
+
+            await state.SetLastAliveAtAsync(now, ct);
+            previous = now;
             await Delay(timings.Heartbeat, ct);
         }
     }

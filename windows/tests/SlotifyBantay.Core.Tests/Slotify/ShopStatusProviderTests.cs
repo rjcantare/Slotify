@@ -47,6 +47,36 @@ public sealed class ShopStatusProviderTests : IDisposable
     }
 
     [Fact]
+    public async Task Live_mqtt_state_wins_over_the_database()
+    {
+        var rental = await SlotifyRentalDb.CreateAsync(_dir.File("rental.db"));
+        var now = _clock.GetUtcNow();
+        await rental.Stations.UpsertOnlineAsync("pc-01", "pc", "1.3.0", SlotifyRentalDb.Ts(now)); // DB says online, idle
+        var live = new SlotifyBantay.Core.Live.ShopState();
+        live.Apply(new SlotifyBantay.Core.Mqtt.StationStatusSignal("pc-01", false, now, false));
+        live.Apply(new SlotifyBantay.Core.Mqtt.SessionSignal("pc-01", false, 600, now, now, false));
+
+        var text = await new ShopStatusProvider(rental.Path, _clock, new Probe(true), live, () => true).BuildStatusAsync();
+
+        Assert.Contains("PC-01 ❌ offline (may 10:00 pa)", text);
+        Assert.DoesNotContain("MQTT", text);
+    }
+
+    [Fact]
+    public async Task Mqtt_down_falls_back_to_database_with_a_note()
+    {
+        var rental = await SlotifyRentalDb.CreateAsync(_dir.File("rental.db"));
+        await rental.Stations.UpsertOnlineAsync("pc-01", "pc", "1.3.0", SlotifyRentalDb.Ts(_clock.GetUtcNow()));
+        var live = new SlotifyBantay.Core.Live.ShopState();
+        live.Apply(new SlotifyBantay.Core.Mqtt.StationStatusSignal("pc-01", false, _clock.GetUtcNow(), false)); // stale
+
+        var text = await new ShopStatusProvider(rental.Path, _clock, new Probe(true), live, () => false).BuildStatusAsync();
+
+        Assert.Contains("PC-01 ⏸ idle", text);
+        Assert.EndsWith("⚠️ Hindi konektado ang Bantay sa MQTT broker, kaya galing sa database ang status (baka luma).", text);
+    }
+
+    [Fact]
     public void Real_probe_finds_a_running_process_by_name()
     {
         var self = System.Diagnostics.Process.GetCurrentProcess().ProcessName;
