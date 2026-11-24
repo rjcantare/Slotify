@@ -1,6 +1,9 @@
 using System.Text.RegularExpressions;
 using SlotifyBantay.Core.Commands;
+using SlotifyBantay.Core.Alerts;
+using SlotifyBantay.Core.Live;
 using SlotifyBantay.Core.Logging;
+using SlotifyBantay.Core.Mqtt;
 using SlotifyBantay.Core.Outbox;
 using SlotifyBantay.Core.Pairing;
 using SlotifyBantay.Core.Security;
@@ -18,7 +21,8 @@ public sealed record BantayOptions(
     ISecretProtector Protector,
     Func<string, ITelegramClient> ClientFactory,
     IServerProcessProbe ServerProbe,
-    HostTimings Timings);
+    HostTimings Timings,
+    MqttWatcherOptions? Mqtt = null);
 
 public sealed record TokenSaveResult(bool Ok, string Message);
 
@@ -32,6 +36,8 @@ public sealed partial class BantayService : IAsyncDisposable
 
     private readonly BantayOptions _options;
     private readonly TokenStore _tokens;
+    private readonly BantayEngine _engine;
+    private readonly MqttWatcher? _watcher;
     private readonly StateRepository _state;
     private readonly BantayHost _host;
     private volatile ITelegramClient? _client;
@@ -46,10 +52,16 @@ public sealed partial class BantayService : IAsyncDisposable
         Pairing = new PairingService(Chats, options.Clock);
         Outbox = new MessageOutbox(db, options.Clock);
         var state = _state = new StateRepository(db);
-        var status = new ShopStatusProvider(options.RentalDbPath, options.Clock, options.ServerProbe);
+        Live = new ShopState();
+        _engine = new BantayEngine(Live, new AlertDispatcher(db, Outbox, Chats, options.Clock, options.Log),
+            options.ServerProbe, options.RentalDbPath, options.Clock, options.Log);
+        _watcher = options.Mqtt is null ? null : new MqttWatcher(options.Mqtt, _engine.Post, options.Clock, options.Log);
+        if (_watcher is not null) _watcher.ConnectionChanged += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
+        var status = new ShopStatusProvider(options.RentalDbPath, options.Clock, options.ServerProbe, Live, () => MqttConnected);
         var processor = new UpdateProcessor(Chats, Pairing, status, Outbox, state, options.Log);
         var sender = new OutboxSender(Outbox, () => _client, options.Clock, options.Log);
-        _host = new BantayHost(() => _client, processor, sender, Outbox, state, options.Clock, options.Log, options.Timings);
+        _host = new BantayHost(() => _client, processor, sender, Outbox, state, options.Clock, options.Log, options.Timings,
+            _engine, _watcher);
         _host.HealthChanged += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -162,7 +174,14 @@ public sealed partial class BantayService : IAsyncDisposable
     public Task<SchemaCheckResult> CheckSlotifyAsync(CancellationToken ct = default) =>
         SchemaGuard.CheckAsync(_options.RentalDbPath, ct);
 
-    public bool IsServerRunning() => _options.ServerProbe.IsRunning();
+    public bool IsServerRunning() => _engine.ServerRunning ?? _options.ServerProbe.IsRunning();
+
+    /// <summary>Live MQTT view of the shop (week 2).</summary>
+    public ShopState Live { get; }
+
+    public bool MqttEnabled => _watcher is not null;
+
+    public bool MqttConnected => _watcher?.IsConnected ?? false;
 
     public async ValueTask DisposeAsync()
     {
@@ -171,6 +190,7 @@ public sealed partial class BantayService : IAsyncDisposable
         try { if (_running is not null) await _running; }
         catch (OperationCanceledException) { }
         _cts.Dispose();
+        if (_watcher is not null) await _watcher.DisposeAsync();
         _options.Log.Info("Slotify Bantay stopped.");
     }
 

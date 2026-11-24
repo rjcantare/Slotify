@@ -59,6 +59,7 @@ public sealed class TrayIcon : IDisposable
         var pending = await _service.PendingCountAsync();
         var text = "Bantay: " + HealthText(_service.Health, _service.HasToken);
         if (pending > 0) text += $" · {pending} naka-queue";
+        if (_service.MqttEnabled && !_service.MqttConnected) text += " · MQTT ✗";
         _icon.Text = text.Length > 127 ? text[..127] : text; // NotifyIcon limit
     }
 

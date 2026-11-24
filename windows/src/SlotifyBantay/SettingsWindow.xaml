@@ -59,7 +59,7 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
-                    <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                    <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
                 </Grid.RowDefinitions>
                 <TextBlock Grid.Row="0" Text="Telegram:" />
                 <TextBlock Grid.Row="0" Grid.Column="1" x:Name="TelegramStatus" TextWrapping="Wrap" />
@@ -69,6 +69,8 @@
                 <TextBlock Grid.Row="2" Grid.Column="1" x:Name="DbStatus" TextWrapping="Wrap" />
                 <TextBlock Grid.Row="3" Text="Slotify server app:" />
                 <TextBlock Grid.Row="3" Grid.Column="1" x:Name="ServerStatus" />
+                <TextBlock Grid.Row="4" Text="MQTT broker:" />
+                <TextBlock Grid.Row="4" Grid.Column="1" x:Name="MqttStatus" TextWrapping="Wrap" />
             </Grid>
 
             <Border Margin="0,16,0,0" Padding="10" Background="#F3F6FA" CornerRadius="4">

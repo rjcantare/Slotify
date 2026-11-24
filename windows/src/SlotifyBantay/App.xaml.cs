@@ -2,6 +2,7 @@ using System.Net.Http;
 using System.Windows;
 using SlotifyBantay.Core.Hosting;
 using SlotifyBantay.Core.Logging;
+using SlotifyBantay.Core.Mqtt;
 using SlotifyBantay.Core.Security;
 using SlotifyBantay.Core.Slotify;
 using SlotifyBantay.Core.Storage;
@@ -54,7 +55,8 @@ public partial class App : Application
             _log.Error("Unhandled exception", args.ExceptionObject as Exception);
 
         var rentalDb = ArgValue(e.Args, "--rental-db") ?? RentalDbReader.DefaultPath;
-        _log.Info($"Starting. bantay.db={BantayPaths.DefaultDatabasePath} rental.db={rentalDb}");
+        var mqtt = ParseMqtt(ArgValue(e.Args, "--mqtt"));
+        _log.Info($"Starting. bantay.db={BantayPaths.DefaultDatabasePath} rental.db={rentalDb} mqtt={mqtt.Host}:{mqtt.Port}");
 
         try
         {
@@ -66,7 +68,8 @@ public partial class App : Application
                 Protector: new DpapiSecretProtector(),
                 ClientFactory: token => new TelegramClient(Http, token),
                 ServerProbe: new ServerProcessProbe(),
-                Timings: HostTimings.Production));
+                Timings: HostTimings.Production,
+                Mqtt: mqtt));
         }
         catch (Exception ex)
         {
@@ -99,6 +102,18 @@ public partial class App : Application
         try { _singleInstance?.ReleaseMutex(); } catch (ApplicationException) { }
         _singleInstance?.Dispose();
         base.OnExit(e);
+    }
+
+    private static MqttWatcherOptions ParseMqtt(string? value)
+    {
+        var defaults = MqttWatcherOptions.Default;
+        if (string.IsNullOrWhiteSpace(value)) return defaults;
+        var parts = value.Split(':', 2);
+        return defaults with
+        {
+            Host = parts[0],
+            Port = parts.Length == 2 && int.TryParse(parts[1], out var port) ? port : defaults.Port,
+        };
     }
 
     private static string? ArgValue(string[] args, string name)

@@ -148,6 +148,25 @@ public sealed class BantayServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Mqtt_is_reported_disconnected_when_the_broker_is_unreachable()
+    {
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+        listener.Stop(); // nothing listens there now
+        await using var svc = await BantayService.CreateAsync(new BantayOptions(
+            _dir.File("bantay.db"), _dir.File("rental.db"), _clock, new ListLog(), new PlainProtector(),
+            _ => _telegram, new Probe(), HostTimings.Production,
+            Mqtt: new SlotifyBantay.Core.Mqtt.MqttWatcherOptions("127.0.0.1", port, "bantay-svc-test")));
+
+        svc.Start();
+        await Task.Delay(300);
+
+        Assert.False(svc.MqttConnected);
+        Assert.NotNull(svc.Live);
+    }
+
+    [Fact]
     public async Task Slotify_check_reports_missing_db()
     {
         await using var svc = await CreateAsync();

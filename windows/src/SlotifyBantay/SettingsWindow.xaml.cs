@@ -159,5 +159,8 @@ public partial class SettingsWindow : Window
         var schema = await _service.CheckSlotifyAsync();
         DbStatus.Text = schema.OwnerMessage ?? "✓ Compatible";
         ServerStatus.Text = _service.IsServerRunning() ? "✓ tumatakbo" : "✗ hindi tumatakbo";
+        MqttStatus.Text = !_service.MqttEnabled ? "naka-off"
+            : _service.MqttConnected ? "✓ konektado (live ang alerts)"
+            : "✗ hindi konektado (walang live alerts hangga't hindi bumabalik)";
     }
 }
