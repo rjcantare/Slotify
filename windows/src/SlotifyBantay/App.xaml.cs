@@ -56,7 +56,10 @@ public partial class App : Application
 
         var rentalDb = ArgValue(e.Args, "--rental-db") ?? RentalDbReader.DefaultPath;
         var mqtt = ParseMqtt(ArgValue(e.Args, "--mqtt"));
-        _log.Info($"Starting. bantay.db={BantayPaths.DefaultDatabasePath} rental.db={rentalDb} mqtt={mqtt.Host}:{mqtt.Port}");
+        var version = typeof(App).Assembly
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion ?? "?";
+        _log.Info($"Starting Slotify Bantay {version}. bantay.db={BantayPaths.DefaultDatabasePath} rental.db={rentalDb} mqtt={mqtt.Host}:{mqtt.Port}");
 
         try
         {
