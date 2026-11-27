@@ -7,7 +7,9 @@ public sealed record BotInfo(long Id, string Username);
 
 /// <param name="ChatId">Null for update kinds Bantay ignores (edited messages, etc.).</param>
 /// <param name="ChatLabel">Group title or the person's first name; used only as a label in settings.</param>
-public sealed record TelegramUpdate(long UpdateId, long? ChatId, string? ChatType, string? ChatLabel, string? Text);
+/// <param name="MigrateToChatId">Service message: this group became a supergroup with this new id.</param>
+public sealed record TelegramUpdate(
+    long UpdateId, long? ChatId, string? ChatType, string? ChatLabel, string? Text, long? MigrateToChatId = null);
 
 public interface ITelegramClient
 {
@@ -19,9 +21,12 @@ public interface ITelegramClient
 }
 
 /// <summary>Telegram answered with ok:false.</summary>
-public sealed class TelegramApiException(int errorCode, string description, TimeSpan? retryAfter)
+public sealed class TelegramApiException(int errorCode, string description, TimeSpan? retryAfter, long? migrateToChatId = null)
     : Exception($"Telegram error {errorCode}: {description}")
 {
+    /// <summary>The group was upgraded to a supergroup; send to this id instead (ResponseParameters.migrate_to_chat_id).</summary>
+    public long? MigrateToChatId { get; } = migrateToChatId;
+
     public int ErrorCode { get; } = errorCode;
     public string Description { get; } = description;
     public TimeSpan? RetryAfter { get; } = retryAfter;
@@ -91,7 +96,8 @@ public sealed class TelegramClient : ITelegramClient
                 chat.GetProperty("id").GetInt64(),
                 Str(chat, "type"),
                 Str(chat, "title") ?? Str(chat, "first_name") ?? Str(chat, "username"),
-                Str(msg, "text")));
+                Str(msg, "text"),
+                msg.TryGetProperty("migrate_to_chat_id", out var mig) && mig.ValueKind == JsonValueKind.Number ? mig.GetInt64() : null));
         }
 
         return list;
@@ -151,7 +157,9 @@ public sealed class TelegramClient : ITelegramClient
                 TimeSpan? retryAfter = root.TryGetProperty("parameters", out var p) && p.TryGetProperty("retry_after", out var ra)
                     ? TimeSpan.FromSeconds(ra.GetInt32())
                     : null;
-                throw new TelegramApiException(code, Redact(description), retryAfter);
+                long? migrateTo = root.TryGetProperty("parameters", out var p2) && p2.TryGetProperty("migrate_to_chat_id", out var m)
+                    && m.ValueKind == JsonValueKind.Number ? m.GetInt64() : null;
+                throw new TelegramApiException(code, Redact(description), retryAfter, migrateTo);
             }
         }
     }

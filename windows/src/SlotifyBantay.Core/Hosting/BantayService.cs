@@ -59,7 +59,7 @@ public sealed partial class BantayService : IAsyncDisposable
         if (_watcher is not null) _watcher.ConnectionChanged += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
         var status = new ShopStatusProvider(options.RentalDbPath, options.Clock, options.ServerProbe, Live, () => MqttConnected);
         var processor = new UpdateProcessor(Chats, Pairing, status, Outbox, state, options.Log);
-        var sender = new OutboxSender(Outbox, () => _client, options.Clock, options.Log);
+        var sender = new OutboxSender(Outbox, () => _client, options.Clock, options.Log, Chats);
         _host = new BantayHost(() => _client, processor, sender, Outbox, state, options.Clock, options.Log, options.Timings,
             _engine, _watcher);
         _host.HealthChanged += (_, _) => Changed?.Invoke(this, EventArgs.Empty);

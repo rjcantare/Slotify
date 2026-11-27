@@ -73,6 +73,38 @@ public sealed class ChatRepository(BantayDatabase db, TimeProvider clock)
         return chat;
     }
 
+    /// <summary>
+    /// A paired group was upgraded to a supergroup and got a new chat id. Keep its pairing (role,
+    /// label, date) under the new id and re-target anything still queued. False if it wasn't paired.
+    /// </summary>
+    public async Task<bool> MigrateAsync(long oldChatId, long newChatId, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        await using var tx = conn.BeginTransaction();
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = """
+            DELETE FROM bantay_chats WHERE chat_id = $new AND EXISTS (SELECT 1 FROM bantay_chats WHERE chat_id = $old);
+            UPDATE bantay_chats SET chat_id = $new WHERE chat_id = $old;
+            SELECT changes();
+            """;
+        cmd.Parameters.AddWithValue("$old", oldChatId);
+        cmd.Parameters.AddWithValue("$new", newChatId);
+        var moved = Convert.ToInt64(await cmd.ExecuteScalarAsync(ct)) > 0;
+        if (moved)
+        {
+            await using var outbox = conn.CreateCommand();
+            outbox.Transaction = tx;
+            outbox.CommandText = "UPDATE bantay_outbox SET chat_id = $new WHERE chat_id = $old AND status = 'pending';";
+            outbox.Parameters.AddWithValue("$old", oldChatId);
+            outbox.Parameters.AddWithValue("$new", newChatId);
+            await outbox.ExecuteNonQueryAsync(ct);
+        }
+
+        await tx.CommitAsync(ct);
+        return moved;
+    }
+
     public async Task<bool> RemoveAsync(long chatId, CancellationToken ct = default)
     {
         await using var conn = await db.OpenAsync(ct);

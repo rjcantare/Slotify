@@ -159,6 +159,24 @@ public sealed class OutboxTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Group_moved_to_a_supergroup_follows_the_new_id_instead_of_expiring()
+    {
+        var chats = new SlotifyBantay.Core.Pairing.ChatRepository(_db, _clock);
+        await chats.TryAddAsync(-555, true, "Shop Group");
+        var sender = new OutboxSender(_outbox, () => _telegram, _clock, _log, chats);
+        _telegram.SendBehavior = (chat, _) => chat == -555
+            ? new TelegramApiException(400, "Bad Request: group chat was upgraded to a supergroup chat", null, migrateToChatId: -1001234)
+            : null;
+        await _outbox.EnqueueAsync(OutboxKind.Alert, "⚠️ alert", [-555]);
+
+        await sender.SendDueAsync();
+        await sender.SendDueAsync();
+
+        Assert.Equal((-1001234L, "⚠️ alert"), Assert.Single(_telegram.Sent));
+        Assert.Equal(-1001234, Assert.Single(await chats.ListAsync()).ChatId);
+    }
+
+    [Fact]
     public async Task Blocked_by_user_expires_the_row_instead_of_retrying_forever()
     {
         _telegram.SendBehavior = (_, _) => new TelegramApiException(403, "Forbidden: bot was blocked by the user", null);

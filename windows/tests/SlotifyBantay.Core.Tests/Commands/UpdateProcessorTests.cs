@@ -146,6 +146,34 @@ public sealed class UpdateProcessorTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Paired_group_that_becomes_a_supergroup_keeps_working()
+    {
+        _pairing.StartPairing();
+        await _pairing.TryPairAsync(-555, "group", "Shop", "123456");
+
+        await _processor.ProcessAsync(
+            [
+                new TelegramUpdate(1, -555, "group", "Shop", null, MigrateToChatId: -1001234),
+                new TelegramUpdate(2, -1001234, "supergroup", "Shop", "/status@TestShopBot"),
+            ],
+            "TestShopBot");
+
+        Assert.Contains((-1001234L, "STATUS TEXT"), await QueuedAsync());
+        Assert.Contains(_log.Lines, l => l.Contains("-555") && l.Contains("-1001234"));
+    }
+
+    [Fact]
+    public async Task Help_and_pairing_hints_show_the_group_form_with_the_bot_name()
+    {
+        await PairAsync(7);
+
+        await _processor.ProcessAsync([Msg(1, 7, "/help")], "TestShopBot");
+
+        Assert.Contains("/status@TestShopBot", (await QueuedAsync()).Last().Text);
+        Assert.Contains("/pair@", PairingService.HowToPairReply);
+    }
+
+    [Fact]
     public async Task Offset_is_saved_past_every_update_including_ignored_ones()
     {
         await _processor.ProcessAsync(

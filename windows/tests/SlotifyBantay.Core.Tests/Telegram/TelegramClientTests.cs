@@ -107,6 +107,24 @@ public sealed class TelegramClientTests
         var ex = await Assert.ThrowsAsync<TelegramApiException>(() => client.SendMessageAsync(-555, "hi"));
 
         Assert.True(ex.IsPermanentForChat);
+        Assert.Equal(-1001234, ex.MigrateToChatId);
+    }
+
+    [Fact]
+    public async Task GetUpdates_reports_group_migration_service_messages()
+    {
+        var handler = new StubHandler(_ => Json(HttpStatusCode.OK, """
+            {"ok":true,"result":[
+              {"update_id":2001,"message":{"message_id":9,"chat":{"id":-555,"type":"group","title":"Shop"},"date":1,"migrate_to_chat_id":-1001234}}
+            ]}
+            """));
+        var client = new TelegramClient(new HttpClient(handler), Token);
+
+        var u = Assert.Single(await client.GetUpdatesAsync(0, 1));
+
+        Assert.Equal(-555, u.ChatId);
+        Assert.Equal(-1001234, u.MigrateToChatId);
+        Assert.Null(u.Text);
     }
 
     [Fact]

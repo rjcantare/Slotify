@@ -9,7 +9,9 @@ public enum TelegramHealth { Unknown, Online, NoInternet, BadToken, NoToken }
 public sealed record SendSummary(int Sent, int Failed, int Expired, TelegramHealth Health);
 
 /// <summary>Delivers due outbox rows with retry/backoff, a "late" tag and expiry.</summary>
-public sealed class OutboxSender(MessageOutbox outbox, Func<ITelegramClient?> client, TimeProvider clock, IBantayLog log)
+public sealed class OutboxSender(
+    MessageOutbox outbox, Func<ITelegramClient?> client, TimeProvider clock, IBantayLog log,
+    Pairing.ChatRepository? chats = null)
 {
     /// <summary>Wait after the Nth failure (1-based); the last value repeats.</summary>
     public static readonly TimeSpan[] Backoff =
@@ -61,6 +63,13 @@ public sealed class OutboxSender(MessageOutbox outbox, Func<ITelegramClient?> cl
                 await outbox.MarkSentAsync(row.Id, ct);
                 sent++;
                 health = TelegramHealth.Online;
+            }
+            catch (TelegramApiException ex) when (ex.MigrateToChatId is { } newId && chats is not null)
+            {
+                // Group became a supergroup: follow it (pairing + queued rows) and send on the next pass.
+                var moved = await chats.MigrateAsync(row.ChatId, newId, ct);
+                log.Info($"Chat {row.ChatId} became supergroup {newId}; pairing {(moved ? "moved" : "was not found")}.");
+                if (!moved) await outbox.MarkExpiredAsync(row.Id, "group migrated, not paired", ct);
             }
             catch (TelegramApiException ex) when (ex.IsPermanentForChat)
             {

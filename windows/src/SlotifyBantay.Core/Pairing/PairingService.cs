@@ -24,7 +24,9 @@ public sealed class PairingService
     public const string FullReply = "Puno na ang listahan (3 chats). Mag-remove muna sa Bantay settings.";
     public const string PairedReply = "✅ Paired na! Dito na ipapadala ng Slotify Bantay ang alerts at report.\nI-type ang /status para makita ang shop, o /help para sa listahan ng commands.";
     public const string AlreadyPairedReply = "Paired na ang chat na ito. I-type ang /status.";
-    public const string HowToPairReply = "Para i-pair ang chat na ito, i-send ang code na nasa Bantay settings:\n/pair 123456";
+    public const string HowToPairReply =
+        "Para i-pair ang chat na ito, i-send ang code na nasa Bantay settings:\n/pair 123456\n" +
+        "Sa group, idagdag ang pangalan ng bot: /pair@PangalanNgBot 123456";
 
     private readonly ChatRepository _chats;
     private readonly TimeProvider _clock;

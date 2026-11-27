@@ -35,6 +35,11 @@ public sealed class UpdateProcessor(
         "/help — itong listahan\n\n" +
         "Read-only lang ang Bantay: nakikita nito ang shop pero hindi nito kayang magdagdag ng oras o mag-restart ng PC.";
 
+    /// <summary>In groups Telegram only delivers commands addressed to the bot (privacy mode), so show that form.</summary>
+    public static string Help(string? botUsername) => botUsername is null
+        ? HelpText
+        : HelpText + $"\n\nSa group, idagdag ang pangalan ng bot: /status@{botUsername}";
+
     public const string UnknownCommandReply = "Hindi ko kilala ang command na 'yan. I-type ang /help.";
     public const string StatusErrorReply = "⚠️ Nagka-error sa pagkuha ng status. Subukan ulit mamaya.";
 
@@ -42,6 +47,11 @@ public sealed class UpdateProcessor(
     {
         foreach (var update in updates.OrderBy(u => u.UpdateId))
         {
+            if (update is { ChatId: { } oldId, MigrateToChatId: { } newId } && await chats.MigrateAsync(oldId, newId, ct))
+            {
+                log.Info($"Paired group {oldId} became supergroup {newId}; pairing moved.");
+            }
+
             if (update.ChatId is { } chatId && update.Text is { } text)
             {
                 await HandleAsync(chatId, update, text, botUsername, ct);
@@ -88,7 +98,7 @@ public sealed class UpdateProcessor(
                 break;
             case "help":
             case "start":
-                await ReplyAsync(chatId, HelpText, ct);
+                await ReplyAsync(chatId, Help(botUsername), ct);
                 break;
             default:
                 await ReplyAsync(chatId, UnknownCommandReply, ct);

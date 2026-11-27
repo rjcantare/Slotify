@@ -93,7 +93,8 @@ public partial class SettingsWindow : Window
         var bot = _service.BotUsername is { } name ? $"@{name}" : "bot";
         PairCode.Text = code.Code;
         PairHint.Text = string.Create(CultureInfo.InvariantCulture,
-            $"I-send sa {bot}:  /pair {code.Code}    (mag-e-expire sa {(int)left.TotalMinutes}:{left.Seconds:00})");
+            $"I-send sa {bot}:  /pair {code.Code}    (mag-e-expire sa {(int)left.TotalMinutes}:{left.Seconds:00})\n" +
+            $"Sa Telegram group:  /pair@{_service.BotUsername ?? "PangalanNgBot"} {code.Code}");
     }
 
     private void OnPaired(object? sender, PairedChat chat) => Dispatcher.InvokeAsync(async () =>

@@ -186,6 +186,21 @@ public sealed class PairingServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Group_upgraded_to_supergroup_keeps_its_pairing_under_the_new_id()
+    {
+        _pairing.StartPairing();
+        await _pairing.TryPairAsync(-555, "group", "Shop Group", "123456");
+
+        Assert.True(await _chats.MigrateAsync(-555, -1001234));
+
+        var chat = Assert.Single(await _chats.ListAsync());
+        Assert.Equal(-1001234, chat.ChatId);
+        Assert.Equal("group", chat.Role);
+        Assert.Equal("Shop Group", chat.Label);
+        Assert.False(await _chats.MigrateAsync(-777, -1009999)); // unknown chat: nothing to move
+    }
+
+    [Fact]
     public async Task Paired_event_fires()
     {
         PairedChat? seen = null;
