@@ -47,8 +47,8 @@ public partial class App : Application
 
         // --data-dir: a separate bantay.db + logs (testing a copy without touching the real setup).
         var dataDir = ArgValue(e.Args, "--data-dir") ?? BantayPaths.DataFolder;
-        var bantayDb = Path.Combine(dataDir, "bantay.db");
-        _log = new FileLog(Path.Combine(dataDir, "logs"), TimeProvider.System);
+        var bantayDb = System.IO.Path.Combine(dataDir, "bantay.db");
+        _log = new FileLog(System.IO.Path.Combine(dataDir, "logs"), TimeProvider.System);
         DispatcherUnhandledException += (_, args) =>
         {
             _log.Error("Unhandled UI exception", args.Exception);
