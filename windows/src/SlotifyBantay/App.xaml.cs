@@ -45,7 +45,10 @@ public partial class App : Application
             return;
         }
 
-        _log = new FileLog(BantayPaths.LogsFolder, TimeProvider.System);
+        // --data-dir: a separate bantay.db + logs (testing a copy without touching the real setup).
+        var dataDir = ArgValue(e.Args, "--data-dir") ?? BantayPaths.DataFolder;
+        var bantayDb = Path.Combine(dataDir, "bantay.db");
+        _log = new FileLog(Path.Combine(dataDir, "logs"), TimeProvider.System);
         DispatcherUnhandledException += (_, args) =>
         {
             _log.Error("Unhandled UI exception", args.Exception);
@@ -59,12 +62,12 @@ public partial class App : Application
         var version = typeof(App).Assembly
             .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
             .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion ?? "?";
-        _log.Info($"Starting Slotify Bantay {version}. bantay.db={BantayPaths.DefaultDatabasePath} rental.db={rentalDb} mqtt={mqtt.Host}:{mqtt.Port}");
+        _log.Info($"Starting Slotify Bantay {version}. bantay.db={bantayDb} rental.db={rentalDb} mqtt={mqtt.Host}:{mqtt.Port}");
 
         try
         {
             _service = await BantayService.CreateAsync(new BantayOptions(
-                BantayDbPath: BantayPaths.DefaultDatabasePath,
+                BantayDbPath: bantayDb,
                 RentalDbPath: rentalDb,
                 Clock: TimeProvider.System,
                 Log: _log,
