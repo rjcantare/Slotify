@@ -937,9 +937,11 @@ public partial class MainWindow : Window
     }
 
     // v1.3.4: a shop reported admin mode over a black screen (no desktop,
-    // no taskbar) on a PC with "Replace Explorer" off. If Windows' shell isn't
-    // running in this session (slow diskless logon, or it crashed), start it so
-    // the owner gets the desktop back. Skipped when Slotify is the shell.
+    // no taskbar) on a PC with "Replace Explorer" off. Cause not confirmed; if
+    // Explorer is the configured shell but isn't running in this session (slow
+    // diskless logon, or it crashed), start it so the owner gets the desktop
+    // back. Never starts it when the shop uses another shell (Slotify or a cafe
+    // launcher), so a deliberately hidden taskbar stays hidden.
     private void EnsureDesktopShellRunning()
     {
         try
@@ -947,7 +949,7 @@ public partial class MainWindow : Window
             var sessionId = System.Diagnostics.Process.GetCurrentProcess().SessionId;
             var explorerRunning = System.Diagnostics.Process.GetProcessesByName("explorer")
                 .Any(p => p.SessionId == sessionId);
-            if (explorerRunning || IsSlotifyTheShell())
+            if (explorerRunning || !IsExplorerTheShell())
             {
                 return;
             }
@@ -965,15 +967,34 @@ public partial class MainWindow : Window
         }
     }
 
-    private static bool IsSlotifyTheShell()
+    // True when Windows' configured shell is explorer.exe: the per-user
+    // Winlogon "Shell" value wins, then the machine-wide one; empty means
+    // the Windows default (Explorer). Unreadable → false (don't touch it).
+    private static bool IsExplorerTheShell()
     {
         try
         {
-            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
-                @"Software\Microsoft\Windows NT\CurrentVersion\Winlogon");
-            var shell = key?.GetValue("Shell") as string;
-            return !string.IsNullOrWhiteSpace(shell) &&
-                   shell.Contains("RentalClient", StringComparison.OrdinalIgnoreCase);
+            const string winlogon = @"Software\Microsoft\Windows NT\CurrentVersion\Winlogon";
+            string? shell;
+            using (var user = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(winlogon))
+            {
+                shell = user?.GetValue("Shell") as string;
+            }
+
+            if (string.IsNullOrWhiteSpace(shell))
+            {
+                using var machine = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(winlogon);
+                shell = machine?.GetValue("Shell") as string;
+            }
+
+            if (string.IsNullOrWhiteSpace(shell))
+            {
+                return true;
+            }
+
+            var exe = System.IO.Path.GetFileName(shell.Trim().Trim('"').Split(' ')[0]);
+            return string.Equals(exe, "explorer.exe", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(exe, "explorer", StringComparison.OrdinalIgnoreCase);
         }
         catch
         {

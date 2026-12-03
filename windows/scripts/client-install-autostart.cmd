@@ -15,16 +15,16 @@ if not exist "%CLIENT_EXE%" (
 )
 
 set "RENTAL_CLIENT_EXE=%CLIENT_EXE%"
-rem Launch at logon with NO delay (v1.3.4; was 5 s, before that 20 s). Every
-rem second of delay is a second of usable desktop for the customer. The client
-rem paints its lock before any network work and retries discovery by itself,
-rem so starting during a half-initialized diskless logon is safe.
+rem Launch at logon with NO delay (v1.3.4; was 5 s, before that 20 s): an AtLogOn
+rem trigger without a Delay starts immediately. Every second of delay is a second
+rem of usable desktop for the customer. The client paints its lock before any
+rem network work and retries discovery by itself, so starting during a
+rem half-initialized diskless logon is safe.
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$ErrorActionPreference='Stop';" ^
   "$exe=$env:RENTAL_CLIENT_EXE;" ^
   "$action=New-ScheduledTaskAction -Execute $exe -WorkingDirectory (Split-Path -Parent $exe);" ^
   "$trigger=New-ScheduledTaskTrigger -AtLogOn;" ^
-  "$trigger.Delay='PT0S';" ^
   "$settings=New-ScheduledTaskSettingsSet -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries;" ^
   "Register-ScheduledTask -TaskName 'RentalClient' -Action $action -Trigger $trigger -Settings $settings -Description 'Starts the RentalSystem Windows kiosk client at logon with a small crash watchdog.' -Force | Out-Null"
 
