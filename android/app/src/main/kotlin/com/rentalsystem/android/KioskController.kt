@@ -42,6 +42,18 @@ class KioskController(private val activity: Activity) {
         "com.huawei.packageinstaller"           // Huawei
     )
 
+    // Play Store is allowed in Lock Task ONLY while a paid session is active,
+    // so a game that says "update required" (Roblox) can open its Play page
+    // and the customer taps Update without staff entering admin mode.
+    // Reported 2026-12: clients complained Roblox was unusable until staff
+    // did admin -> Play Store -> update -> reopen Slotify. No launcher tile is
+    // added. Apps installed from Play still cannot open in the kiosk unless
+    // the server's Tablet Apps list allows them. Removed again when the
+    // session locks (engageKioskForLockedSession uses the base allowlist).
+    private val activeSessionUpdatePackages = listOf(
+        "com.android.vending"                   // Google Play Store
+    )
+
     fun configureAndStart(): KioskState {
         val notes = mutableListOf<String>()
         val isPolicyOwner = isPolicyOwner()
@@ -289,7 +301,12 @@ class KioskController(private val activity: Activity) {
             return readState(notes)
         }
 
-        val allowlist = (sequenceOf(ownPackage) + allowedPackages.asSequence() + installerPackages.asSequence())
+        val allowlist = (
+            sequenceOf(ownPackage) +
+                allowedPackages.asSequence() +
+                installerPackages.asSequence() +
+                activeSessionUpdatePackages.asSequence()
+            )
             .map { it.trim() }
             .filter { it.isNotBlank() }
             .distinct()
