@@ -5,5 +5,7 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:navigationBarColor">#111827</item>
         <item name="android:statusBarColor">#F8FAFC</item>
+        <!-- Instant splash at cold start (see drawable/launch_background.xml). -->
+        <item name="android:windowBackground">@drawable/launch_background</item>
     </style>
 </resources>

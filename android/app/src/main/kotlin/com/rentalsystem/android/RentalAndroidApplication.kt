@@ -149,6 +149,14 @@ class RentalAndroidApplication : Application() {
     @Volatile
     var onUpdateManifestChanged: ((UpdateManifest) -> Unit)? = null
 
+    // The one live kiosk screen. MainActivity can be started two ways that
+    // Android keeps in separate tasks even with singleTask: as Home (boot,
+    // Home button) and as a normal app (launcher icon, bringMainActivityToFront).
+    // A second launch checks this and hands off to the existing screen instead
+    // of building a second kiosk.
+    @Volatile
+    var kioskActivity: java.lang.ref.WeakReference<android.app.Activity>? = null
+
     @Volatile
     var updateManifest: UpdateManifest? = null
         private set
