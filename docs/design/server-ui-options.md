@@ -1,0 +1,165 @@
+# Slotify Server UI: which way to build the makeover
+
+Status: **proposal, waiting for the owner's decision** (roadmap #5).
+Mockups: [`server-ui-mockups.html`](server-ui-mockups.html) (open in a browser, toggle light/dark).
+
+## TL;DR
+
+- **The stack doesn't make the UI look good. The design does.** WPF can draw the mockups pixel for pixel. A web page can look just as dated as the current screen.
+- **Recommendation: A, plus a shared "step 0".**
+  - Step 0 pulls the server engine out of `MainWindow`.
+  - Then reskin the WPF app with a navy/gold design system.
+- **Phone view later, as C-lite:** an optional, PIN-protected, mostly read-only status page served by the server. It's opt-in and built on the same engine. It doesn't replace the desktop app.
+- **B (WebView2) gives us web styling but not phone access.** It also adds a runtime dependency and an over-the-air (OTA) update trap. Not recommended.
+
+## 1. What the server is today (v1.3.3)
+
+### Projects
+
+- `RentalServer.Core` (net8.0, no UI) holds the business logic and data:
+  - sessions, rates, claims, pulses (coin)
+  - the admin time service (add / remove / transfer)
+  - acceptors, the event log (hash chain)
+  - backups, the setup checker
+  - PC policy, abuse prevention
+  - tablet apps and tablet admin
+  - the MQTT service, SQLite (`%ProgramData%\RentalSystem\rental.db`)
+- `RentalServer` (WPF) holds everything else, mostly in **`MainWindow.xaml.cs` (≈3,350 lines)**. Besides drawing the screen, it **owns the server's lifecycle**:
+  - MQTT connect and retry
+  - the 1 s tick loop
+  - the auto idle-shutdown dispatch
+  - the scheduled backup loop
+  - UDP/mDNS discovery
+  - the OTA HTTP file server (`:8081`)
+  - the online update poller
+  - admin command dispatch and ack tracking
+  - the Transfer / Add / Remove rules
+
+  All of it starts in `OnLoaded` and stops in `OnClosing`. **Closing the window stops the server.**
+
+### Screens
+
+| Screen | What owners do there | Use |
+|---|---|---|
+| Main window: station grid (Station / Status / Time Remaining, colour rows) + right "Selected Station" panel | add ±30m/1h/2h or a custom amount, Clear Time, Transfer Time (also by drag-and-drop), restart client / reboot / shut down, shut down idle PCs, remove offline rows | **all day** |
+| Coin History | today's coins: time, station, amount, time added | daily |
+| Edit Rates | PC / Tablet / Phone: starter unlock ₱, starter time, per-₱ time, add-time rates | occasionally |
+| Check Setup | Mosquitto, firewall, network, auto-detect, PCs, tablets, coin box, with fixes | on install, and when something breaks |
+| Backup Now / Open Backups (+ the scheduled backup loop) | peace of mind | occasionally |
+| Updates | check the manifest, then download, verify and swap the exe | each release |
+| Health | broker, DB, acceptor, pending credits, per-station versions, export diagnostics | support |
+| Transactions | filter, export CSV, verify the hash chain | disputes |
+| PC & Coin Slot Policy | auto-shutdown of idle PCs, auto-close apps, empty-claim ban | rarely |
+| Tablet Apps / Import / Tablet Admin password | tablet allow-list | rarely |
+
+### Data and MQTT flows (unchanged by any option)
+
+- **Inbound:**
+  - `rental/station/+/status`
+  - `…/claim/request`
+  - `…/claim/end`
+  - `…/credit/ack`
+  - `…/command/ack`
+  - `…/session/clear`
+  - `…/apps`
+  - `rental/coinacceptor/+/status`
+  - `…/pulse`
+- **Outbound:**
+  - `rental/config/{rates,pc-policy,abuse-prevention,tablet-apps,tablet-admin,update}`
+  - per-station commands and credits
+
+### Install and update facts that constrain the options
+
+- **Installer:** Inno Setup (`server.iss`, admin). It copies the whole publish folder into `Program Files\RentalSystem\Server`. It also:
+  - bundles Mosquitto and the VC++ redistributable
+  - opens firewall ports **1883, 8081 and UDP 5353 with `profile=any`**
+  - registers the autostart task
+- **Publish:** self-contained, `PublishSingleFile`, compressed. The native WPF and SQLite DLLs stay **loose next to the exe**.
+- **OTA update (Updates button):** the `OnlineUpdatePoller` republishes the GitHub `update.json` to the broker. The button downloads **only `RentalServer.exe`**, checks its SHA-256, writes `.exe.new`, and a batch file swaps it. **Only the exe ever changes over the air.** A new loose file (a native DLL, a `wwwroot` folder) never reaches shops that update with the button.
+- **Autostart:** `schtasks /SC ONLOGON /RL LIMITED`, so the server runs **unelevated**. An OTA update can't add firewall rules or URL ACLs. Any new port needs one installer run.
+- **Diskless:** the shop runs iCafe8 diskless. Writable state must stay in `%ProgramData%` / `%LocalAppData%`, never next to the exe.
+- **Bantay** (unmerged, `bantay/week2`):
+  - **Reads `rental.db` directly** (`RentalDbReader`, `SchemaGuard`), so the makeover must not change the DB schema without telling Bantay.
+  - It only *adds* projects to `RentalSystem.sln`. No collision unless we restructure projects. If we do, we coordinate with Bantay first.
+
+### The Transfer rule (must survive the redesign)
+
+Transfer is allowed only when all of these hold:
+
+- the source and target are **different** stations
+- both are **Windows PCs**
+- both are **online**
+- **neither** has an active coin-claim window
+- the source has **more than 0 s** of live time
+- the target has **0 s** (locked / no time)
+- no add-time action is in progress
+
+Today the owner must Ctrl-click **exactly two** grid rows, and then a button elsewhere lights up. Nothing explains why it is grey. In v1.3.3 owners report it is *always* grey. BugFixer is fixing the root cause in v1.3.4, and it's being confirmed with them.
+
+**Redesign fix (all options):** start the transfer from the source PC's action sheet: "Ilipat ang oras → pick target".
+
+- The picker lists **only valid targets** (online, locked PCs with no claim).
+- Invalid ones are hidden or show the reason.
+- There is no multi-select puzzle and no unexplained grey button.
+- Drag-and-drop can stay as a shortcut.
+
+## 2. Step 0 (shared by every option): pull the engine out of the window
+
+Move the lifecycle and rules out of `MainWindow.xaml.cs` into a UI-free `ServerHost` and view models (in `RentalServer`, or a new `RentalServer.App` project, coordinated with Bantay first):
+
+- `ServerHost`: start/stop, MQTT, tick, backups, discovery, the OTA file server, the update poller
+- `StationsViewModel`: rows, selection, live time, and `CanTransfer(source, target, out reason)`
+- one command object per action (AddTime, RemoveTime, Clear, Transfer, Power, Backup, Update…)
+- dialogs go through an `IDialogService` instead of `MessageBox.Show`, so any front-end can confirm
+
+Then the UI is just a skin over view models. Members (#1), points (#8), vouchers (#9) and the game menu (#10) become new view models plus pages, not more code in a 3,000-line window. Core services, MQTT topics and the DB schema stay untouched.
+
+- **Effort:** about 1–2 weeks, in small PRs, each one shipping the *same-looking* app.
+- **Risk:** medium. Tick, backup and dispatch move, so each step gets a regression pass on a test PC.
+
+## 3. The options
+
+| | **A. WPF reskin** | **B. WebView2 hybrid** | **C. Local web app (browser / phone)** |
+|---|---|---|---|
+| What it is | Same app; new XAML styles and templates, light/dark resource dictionaries, card-grid dashboard, side nav | Same exe hosts a WebView2 control; HTML/CSS/JS UI talks to C# via a JS bridge | Server hosts an HTTP UI (ASP.NET Core or the existing `HttpListener`); owner opens it in a browser, including a phone on the LAN |
+| Can it look like the mockups? | **Yes** | Yes | Yes |
+| Effort after step 0 | ~2–3 weeks | ~3–4 weeks (bridge, two languages, packaging) | ~4–6 weeks (API, auth, live updates over WebSocket/SSE, plus a desktop launcher) |
+| Install / OTA impact | **None**: still one exe | Needs `WebView2Loader.dll` (native) **and** the WebView2 Runtime. With the exe-only OTA, the DLL must be bundled into the exe (`IncludeNativeLibrariesForSelfExtract`) or shops must re-run the installer once. Runtime: built into Win 11, usually present on Win 10 through Edge, **must be checked on the shop server PC**. The user-data folder must move to `%LocalAppData%` (Program Files isn't writable) | ASP.NET Core makes the self-contained exe bigger, so every OTA download gets bigger. A new port needs a firewall rule, so **one installer run per shop**. Reusing `HttpListener` on 8081 avoids that, but serves the panel on a port already open to the whole LAN |
+| Diskless | Same as today | WebView2 cache in `%LocalAppData%`, which needs testing on iCafe8 | Same as today plus browser state |
+| Security | Same as today (local desktop) | Same | **New attack surface.** Customer phones and tablets share the LAN, and 8081 is `profile=any`. Needs a PIN login with lockout, LAN-only binding, CSRF protection, and off-by-default for writes. (Context: the broker already allows anonymous LAN connections, so this isn't the only gap. It is a new, more tempting one: "add time" from a phone.) |
+| Offline robustness | Same | Same (local) | The browser tab can drop or sleep; the desktop still needs a window or tray app so the owner sees *something* when the server starts |
+| Risk to production | **Lowest** | Medium (new runtime, packaging) | **Highest** (rewrite of every screen, auth, new port) |
+| What changes for owners | Same app, much nicer screen | Same app, nicer screen (same as A from the owner's side) | Can also check the shop from a phone. Must remember a PIN; maybe a one-time reinstall |
+| Dev speed for later features | Good after step 0 (XAML) | Good (HTML) | Good (HTML) |
+
+### Honest notes
+
+- **A vs B look:** owners can't tell them apart. B's gain is ours (faster styling in HTML). Its costs land on shops (runtime and packaging). The mockups are HTML, but turning them into XAML is straightforward work.
+- **C's real gain is phone access, not looks.** That is useful: "how much did the shop make today, is PC-07 still running?" from home or from the counter. But most of the value is **read-only**. We can get it with a small status page later, without rewriting the main UI or exposing add-time to the Wi-Fi.
+- **The whole-rewrite risk is real.** The current server is in production in a 12-PC shop. A has the smallest blast radius. Each step can ship behind the same installer and update path.
+
+## 4. Recommendation
+
+1. **Step 0** (engine out of the window, rules into view models). It also serves members, points, vouchers and the game menu.
+2. **Option A:** WPF reskin from the approved mockups, in steps:
+   1. design tokens and styles (light/dark)
+   2. new shell: side nav + header with server status
+   3. dashboard + unit grid + station action sheet (with the new Transfer flow)
+   4. coin history page
+   5. rates and settings pages
+   6. Check Setup, Backup and Updates pages
+3. **Later, optional, C-lite "Phone view":**
+   - read-mostly (units, time left, today's sales, coin box status)
+   - PIN login with lockout, off by default, LAN only
+   - installed with the next full installer release, which adds a firewall rule
+   - built on the same `ServerHost`
+
+   Write actions, if any, come later after a separate security review.
+
+No DB schema changes, no MQTT changes, and no new runtimes in A. Releases stay with BugFixer.
+
+## 5. Decisions needed from the owner
+
+- [ ] Option: **A** (recommended) / B / C
+- [ ] Mockup direction approved, or what to change
+- [ ] Phone view later: yes / no / not now
