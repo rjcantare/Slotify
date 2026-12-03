@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.text.InputType
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -25,6 +26,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import com.rentalsystem.android.admin.AdminAccessGate
 import com.rentalsystem.android.admin.TabletAdminPasswordVerifier
 import com.rentalsystem.android.claims.ClaimStatus
 import com.rentalsystem.android.claims.ClaimTrackerState
@@ -109,7 +111,13 @@ class MainActivity : Activity() {
     private var sessionTicker: Job? = null
     private var mqttConnected = false
     private var adminUnlocked = false
-    private var maintenanceMode = false
+    // Read from the Application-level gate, not an Activity field: when
+    // Android recreates this Activity (rotation, memory pressure from a game,
+    // config change) an Activity field reset to false and the owner had to
+    // type the admin password a second time.
+    private val maintenanceMode: Boolean
+        get() = app.adminAccessGate.maintenanceActive
+    private var adminDialog: AlertDialog? = null
     private var devViewVisible = false
     private var latestSessionState: SessionTrackerState = SessionTrackerState.NoSession
     private var latestClaimState: ClaimTrackerState = ClaimTrackerState.Idle
@@ -513,6 +521,13 @@ class MainActivity : Activity() {
             mqttStatus.text = "MQTT: config error - ${err.message}"
             customerStatus.text = "Setup error. Please ask staff."
         }
+
+        // Activity recreated while the owner is in maintenance: restore the
+        // maintenance UI instead of falling back to the kiosk (which forced a
+        // second password entry).
+        if (maintenanceMode) {
+            showMaintenanceUi()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -550,6 +565,8 @@ class MainActivity : Activity() {
         app.onAdminOpenRequested = {
             runOnUiThread {
                 if (!maintenanceMode) {
+                    Log.i(AdminLogTag, "admin maintenance opened from server")
+                    app.adminAccessGate.enterFromServer()
                     enterMaintenanceMode()
                 }
             }
@@ -622,6 +639,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        adminDialog?.dismiss()
+        adminDialog = null
         super.onDestroy()
         activityScope.cancel()
     }
@@ -666,6 +685,21 @@ class MainActivity : Activity() {
     }
 
     private fun showAdminUnlockDialog() {
+        if (maintenanceMode) {
+            // Already authenticated in this process; never ask again.
+            enterMaintenanceMode()
+            return
+        }
+        // A double tap on Admin used to stack two dialogs, so the owner typed
+        // the password into one and then found the second one underneath.
+        if (adminDialog?.isShowing == true) {
+            return
+        }
+        val lockoutMs = app.adminAccessGate.lockoutRemainingMillis()
+        if (lockoutMs > 0) {
+            policyStatus.text = "Admin access: too many wrong passwords. Try again in ${secondsCeil(lockoutMs)}s."
+            return
+        }
         val passwordInput = EditText(this).apply {
             // Plain visible password input — kiosk-only screen, no shoulder-surfing
             // concern, and customers on Xiaomi/HyperOS soft keyboards have trouble
@@ -675,7 +709,7 @@ class MainActivity : Activity() {
             setSingleLine(true)
         }
 
-        AlertDialog.Builder(this)
+        adminDialog = AlertDialog.Builder(this)
             .setTitle("Admin access")
             .setMessage("Enter the admin password to open maintenance mode. Device Owner stays active so the tablet can return to kiosk from this app.")
             .setView(passwordInput)
@@ -686,14 +720,28 @@ class MainActivity : Activity() {
                 // character, and leading whitespace from accidental swipes is
                 // also common on shared tablets.
                 val entered = passwordInput.text.toString().trim()
-                if (isAdminPasswordValid(entered)) {
-                    enterMaintenanceMode()
-                } else {
-                    policyStatus.text = "Admin access: wrong password"
+                val valid = app.adminAccessGate.lockoutRemainingMillis() == 0L &&
+                    isAdminPasswordValid(entered)
+                when (val result = app.adminAccessGate.recordAttempt(valid)) {
+                    AdminAccessGate.AttemptResult.Granted -> {
+                        Log.i(AdminLogTag, "admin maintenance opened on tablet")
+                        enterMaintenanceMode()
+                    }
+                    is AdminAccessGate.AttemptResult.Wrong -> {
+                        Log.w(AdminLogTag, "admin password wrong; ${result.attemptsLeft} attempt(s) left")
+                        policyStatus.text = "Admin access: wrong password (${result.attemptsLeft} left)"
+                    }
+                    is AdminAccessGate.AttemptResult.LockedOut -> {
+                        Log.w(AdminLogTag, "admin password locked out for ${secondsCeil(result.remainingMillis)}s")
+                        policyStatus.text = "Admin access: too many wrong passwords. Try again in ${secondsCeil(result.remainingMillis)}s."
+                    }
                 }
             }
+            .setOnDismissListener { adminDialog = null }
             .show()
     }
+
+    private fun secondsCeil(millis: Long): Long = (millis + 999) / 1000
 
     private fun isAdminPasswordValid(entered: String): Boolean {
         return TabletAdminPasswordVerifier.isValid(
@@ -703,17 +751,23 @@ class MainActivity : Activity() {
         )
     }
 
+    // Callers must have set app.adminAccessGate to maintenance first
+    // (password accepted, or server admin-open).
     private fun enterMaintenanceMode() {
-        maintenanceMode = true
+        showMaintenanceUi()
+        renderKioskState(kiosk.enterAdminMaintenanceMode())
+    }
+
+    private fun showMaintenanceUi() {
         devViewVisible = true
         setDevViewVisible(true)
         adminButton.visibility = View.GONE
         returnToKioskButton.visibility = View.VISIBLE
-        renderKioskState(kiosk.enterAdminMaintenanceMode())
     }
 
     private fun returnToKioskFromMaintenance() {
-        maintenanceMode = false
+        Log.i(AdminLogTag, "admin maintenance closed; returning to kiosk")
+        app.adminAccessGate.exitMaintenance()
         adminUnlocked = false
         lastSessionActiveApplied = null
         lastAllowedPackagesApplied = emptyList()
@@ -1959,6 +2013,7 @@ class MainActivity : Activity() {
     companion object {
         private const val StateDevViewVisible = "devViewVisible"
         private const val LegacyAdminPassword = "admin@123!"
+        private const val AdminLogTag = "RentalAdmin"
         private const val OnlineBadgeColor: Int = 0xFF22C55E.toInt()
         private const val OfflineBadgeColor: Int = 0xFFEF4444.toInt()
         // Solid green-600 — matches the credit-accepted colour used elsewhere
