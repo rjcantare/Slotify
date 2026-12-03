@@ -187,6 +187,24 @@ tr:last-child td{border-bottom:0}
 .phone .grid{grid-template-columns:1fr 1fr;gap:8px}
 .phone .unit{min-height:78px;padding:9px 10px} .phone .unit .time{font-size:18px}
 
+.phones{flex-wrap:wrap;gap:18px}
+.phone{width:270px;height:560px;border-radius:34px;padding:10px}
+.phone .scr{position:relative}
+.tabbar{display:flex;border-top:1px solid var(--line);background:var(--surface)}
+.tabbar span{flex:1;text-align:center;font-size:11px;padding:7px 0;color:var(--muted);line-height:1.3}
+.tabbar span.on{color:var(--gold-deep);font-weight:700}
+:root[data-theme="dark"] .tabbar span.on{color:var(--gold)}
+.psheet{background:var(--surface);border-radius:18px 18px 0 0;padding:12px 14px 16px}
+.psheet .row .btn{padding:9px 0;font-size:13px}
+.psheet .wide{padding:9px 12px;font-size:13px}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 10px}
+.lbl2{font-size:11px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:10px 0 6px}
+.qr{width:150px;height:150px;flex:none;display:grid;grid-template-columns:repeat(21,1fr);background:#fff;padding:8px;border-radius:10px;border:1px solid var(--line)}
+.qr i{background:#0E1626}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 16px;border-bottom:1px solid var(--line)}
+.sw{width:38px;height:22px;border-radius:999px;background:var(--line);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0003}
+.sw.on{background:var(--ok)} .sw.on::after{left:19px}
 .screen{display:none} .screen.on{display:block}
 </style>
 </head>
@@ -200,7 +218,8 @@ tr:last-child td{border-bottom:0}
   <button data-s="rates">4 Rates</button>
   <button data-s="setup">5 Check Setup</button>
   <button data-s="sys">6 Backup &amp; Updates</button>
-  <button data-s="phone">7 Phone view (later)</button>
+  <button data-s="phone">7 Sa phone</button>
+  <button data-s="access">8 Phone access</button>
   <span class="sp"></span>
   <button id="theme">☾ Dark</button>
 </div>
@@ -220,6 +239,7 @@ tr:last-child td{border-bottom:0}
       <div class="sec">Maintenance</div>
       <a data-s="setup"><span class="ic">✓</span>Check Setup <span class="badge">1</span></a>
       <a data-s="sys"><span class="ic">⇩</span>Backup &amp; Updates</a>
+      <a data-s="access"><span class="ic">▯</span>Phone access</a>
       <a><span class="ic">♥</span>Health</a>
     </nav>
     <div class="foot"><div><span class="dot"></span>Server online</div><div style="margin-top:4px">192.168.1.10 · broker :1883</div><div style="margin-top:4px">Backup: kanina 6:00 AM</div></div>
@@ -395,13 +415,14 @@ tr:last-child td{border-bottom:0}
 
     <!-- 7 PHONE -->
     <section class="screen" id="s-phone">
-      <div class="top"><div><h1>Phone view (optional, later)</h1><div class="sub">Open http://192.168.1.10:8090 on your phone on the shop Wi-Fi · PIN required · off by default</div></div></div>
+      <div class="top"><div><h1>Slotify sa phone</h1><div class="sub">Shop Wi-Fi lang · naka-pair na phone + owner PIN · naka-off hangga't hindi mo ini-on</div></div></div>
       <div class="content">
         <div class="phones">
           <div class="phone"><div class="scr">
             <div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;padding:24px;background:var(--navy);color:#fff">
               <div class="coin" style="width:56px;height:56px;font-size:24px">₱</div>
               <div style="font-size:20px;font-weight:700">Slotify</div>
+              <div style="font-size:12px;background:#1E2436;border-radius:999px;padding:4px 10px;color:#5FD08F">✓ Na-pair: "Phone ni Rain"</div>
               <div style="color:#AEB6C6">Ilagay ang owner PIN</div>
               <div style="display:flex;gap:10px">●●●○</div>
               <div style="display:grid;grid-template-columns:repeat(3,56px);gap:10px;margin-top:8px">
@@ -414,9 +435,86 @@ tr:last-child td{border-bottom:0}
           <div class="phone"><div class="scr">
             <div class="ph"><div style="font-size:12px;color:#AEB6C6">Kita ngayong araw</div><div class="n num">₱1,245</div><div style="font-size:12px;color:#AEB6C6">8 ginagamit · 3 bakante · coin box online</div></div>
             <div class="pb"><div class="grid" id="grid3"></div></div>
+            <div class="tabbar"><span class="on">▦<br>Units</span><span>◎<br>Kita</span><span>≡<br>Log</span><span>⚙<br>Iba pa</span></div>
+          </div></div>
+          <div class="phone"><div class="scr">
+            <div class="pb" style="padding:0;background:#0006;display:flex;flex-direction:column;justify-content:flex-end">
+              <div class="psheet">
+                <div class="grab"></div>
+                <h2 style="margin:0;font-size:18px">PC-05 <span class="tag g">Ginagamit</span></h2>
+                <div class="num" style="font-size:34px;font-weight:700;margin:2px 0">1:12:30</div>
+                <div class="lbl2">Dagdag oras</div>
+                <div class="row"><button class="btn">+15m</button><button class="btn">+30m</button><button class="btn pri">+1h</button><button class="btn">+2h</button></div>
+                <div class="lbl2">Bawas oras</div>
+                <div class="row" style="grid-template-columns:repeat(3,1fr)"><button class="btn danger">−30m</button><button class="btn danger">−1h</button><button class="btn danger">−2h</button></div>
+                <div class="stack" style="margin-top:10px">
+                  <button class="btn wide">⇄ Ilipat ang oras <small>3 puwede</small></button>
+                  <button class="btn wide danger">✕ I-clear ang oras</button>
+                  <button class="btn wide">↻ Restart app</button>
+                  <button class="btn wide" disabled>⏻ Reboot / Shut down <small>desktop lang</small></button>
+                </div>
+              </div>
+            </div>
+          </div></div>
+          <div class="phone"><div class="scr">
+            <div class="pb" style="padding:0;background:#0006;display:flex;flex-direction:column;justify-content:center;padding:18px">
+              <div class="psheet" style="border-radius:18px">
+                <div style="font-weight:700;font-size:17px">Dagdagan ang PC-05 ng 1 oras?</div>
+                <div style="color:var(--muted);margin:6px 0 14px;font-size:13px">1:12:30 → <b class="num" style="color:var(--text)">2:12:30</b><br>Libreng oras ito (walang barya). Naka-record bilang "Admin · Phone ni Rain".</div>
+                <div style="display:flex;gap:8px"><button class="btn ghost" style="flex:1">Huwag</button><button class="btn pri" style="flex:1">Oo, idagdag</button></div>
+              </div>
+            </div>
           </div></div>
         </div>
-        <p class="hint" style="text-align:center">Read-only first: units, time left, today's sales, coin box status. No add-time from the phone until a separate security review.</p>
+        <p class="hint" style="text-align:center;max-width:760px;margin:12px auto 0">1) First open: scan the QR code on the server and type the owner PIN. 2) Units with live time. 3) Tap a unit for the same actions as the desktop, including the same transfer picker. 4) Every phone action asks to confirm and is logged with the phone's name. What a phone may do is set on the server's "Phone access" page.</p>
+      </div>
+    </section>
+
+    <!-- 8 PHONE ACCESS (desktop settings) -->
+    <section class="screen" id="s-access">
+      <div class="top"><div><h1>Phone access</h1><div class="sub">I-manage ang shop mula sa phone mo, sa shop Wi-Fi lang</div></div><span class="sp"></span>
+        <span class="pill"><span class="dot"></span>Naka-on</span></div>
+      <div class="content">
+        <div class="two">
+          <div class="card">
+            <div class="hd"><h3>Mag-pair ng bagong phone</h3></div>
+            <div style="padding:16px;display:flex;gap:18px;align-items:center">
+              <div class="qr" id="qr"></div>
+              <div>
+                <ol style="margin:0;padding-left:18px;line-height:1.7">
+                  <li>Ikonekta ang phone sa shop Wi-Fi</li>
+                  <li>I-scan ang QR gamit ang camera</li>
+                  <li>Pangalanan ang phone, tapos ilagay ang owner PIN</li>
+                </ol>
+                <div class="hint">Mag-e-expire ang QR na ito sa <b class="num">4:52</b>. Isang phone lang kada QR.</div>
+                <button class="btn sm" style="margin-top:8px">Bagong QR</button>
+              </div>
+            </div>
+            <div class="hd" style="border-top:1px solid var(--line)"><h3>Mga naka-pair na phone</h3></div>
+            <table><tbody>
+              <tr><td><b>Phone ni Rain</b><div style="color:var(--muted);font-size:12px">Huling gamit: 2 min ago</div></td><td class="r"><button class="btn sm danger">Tanggalin</button></td></tr>
+              <tr><td><b>Phone ng bantay</b><div style="color:var(--muted);font-size:12px">Huling gamit: kahapon 8:10 PM</div></td><td class="r"><button class="btn sm danger">Tanggalin</button></td></tr>
+            </tbody></table>
+          </div>
+          <div>
+            <div class="card">
+              <div class="hd"><h3>Ano ang puwedeng gawin sa phone</h3></div>
+              <div class="tg"><span>Tingnan ang units, oras at kita</span><span class="sw on"></span></div>
+              <div class="tg"><span>Dagdag / bawas oras</span><span class="sw on"></span></div>
+              <div class="tg"><span>Ilipat at i-clear ang oras</span><span class="sw on"></span></div>
+              <div class="tg"><span>Restart ng Slotify app sa PC</span><span class="sw on"></span></div>
+              <div class="tg"><span>Reboot / shut down ng PC</span><span class="sw"></span></div>
+              <div class="tg" style="color:var(--muted)"><span>Rates, settings, updates, backup, phone access</span><span style="font-size:12px">desktop lang</span></div>
+            </div>
+            <div class="card" style="margin-top:16px">
+              <div class="hd"><h3>Security</h3></div>
+              <div class="tg"><span>Owner PIN</span><button class="btn sm">Palitan</button></div>
+              <div class="tg"><span>Mag-logout ang phone pagkatapos ng</span><span class="num">30 min</span></div>
+              <div class="tg"><span>Firewall (port 8090)</span><span class="tag g">OK</span></div>
+              <div class="hint" style="padding:0 16px 14px">5 maling PIN = naka-lock ng 15 min. Lahat ng ginawa sa phone ay naka-record sa Transactions kasama ang pangalan ng phone.</div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   </main>
@@ -480,7 +578,12 @@ const notes={
  rates:"Rates: the same fields as today's Edit Rates (locked starter / normalize-from / per-peso, and the ₱1/₱5/₱10/₱20 add-time table), split per device into tabs, with plain labels and a live preview of what customers get.",
  setup:"Check Setup: one summary line, then each check with its Taglish fix. Uses today's SetupChecker results and fix text; the rows shown here are examples.",
  sys:"Backup & Updates: same update path as today (one exe, verified). It warns when units still have time.",
- phone:"Optional later: a phone view for the owner. Read-only, PIN with lockout, off by default. Not part of the first makeover."};
+ phone:"Phone (option C): same server, opened in the phone's browser on the shop Wi-Fi. Pair once with a QR code, then the owner PIN. Same unit actions as the desktop, each with a confirm step. Every action is logged with the phone's name.",
+ access:"Phone access (desktop only): turn it on or off, pair or remove phones, choose what phones may do. Rates, settings and updates stay desktop-only. Shows whether the firewall rule is in place."};
+// Fake QR pattern (mockup only)
+(()=>{let h="";for(let y=0;y<21;y++)for(let x=0;x<21;x++){const f=(x<7&&y<7)||(x>13&&y<7)||(x<7&&y>13);
+ const on=f?((x%14===0||x%14===6||y%14===0||y%14===6)||((x%14)>=2&&(x%14)<=4&&(y%14)>=2&&(y%14)<=4)):((x*7+y*13+x*y)%5<2);
+ h+=on?"<i></i>":"<span></span>";}document.getElementById("qr").innerHTML=h;})();
 function show(s){document.querySelectorAll(".screen").forEach(e=>e.classList.toggle("on",e.id==="s-"+s));
  document.querySelectorAll("[data-s]").forEach(e=>e.classList.toggle("on",e.dataset.s===s||(s==="xfer"&&e.dataset.s==="dash"&&e.tagName==="A")));
  document.getElementById("note").textContent=notes[s];}

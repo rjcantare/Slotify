@@ -1,6 +1,6 @@
 # Slotify Server UI: which way to build the makeover
 
-Status: **proposal, waiting for the owner's decision** (roadmap #5).
+Status: **Decision: C, including managing the server from a phone** (owner, 2026-12-03). The design for C is waiting for approval; see §6. The A-vs-C reasoning below is kept as the record of the trade-offs.
 Mockups: [`server-ui-mockups.html`](server-ui-mockups.html) (open in a browser, toggle light/dark).
 
 ## TL;DR
@@ -183,3 +183,62 @@ No DB schema changes, no MQTT changes, and no new runtimes in A. Releases stay w
 - [ ] Option: **A** (recommended) / B / C
 - [ ] Mockup direction approved, or what to change
 - [ ] Phone view later: yes / no / not now
+
+## 6. Plan for C (chosen)
+
+### Verified on a dev PC (2026-12-03, .NET SDK 10, net8.0-windows, self-contained single-file, compressed)
+
+| | Today (WPF only) | + ASP.NET Core (Kestrel) + pages embedded in the exe |
+|---|---|---|
+| Server exe size | 67.9 MB | 79.1 MB (**+11 MB per OTA download**) |
+| Loose files next to the exe | the 5 WPF `*_cor3.dll` | same 5, plus `aspnetcorev2_inprocess.dll`. That's the IIS module. Kestrel doesn't need it: the test ran fine with it deleted, so we exclude it from publish |
+| Pages (`wwwroot`) | n/a | embedded resources (`ManifestEmbeddedFileProvider`): **no folder to ship** |
+| Runs unelevated | yes | yes: Kestrel on `127.0.0.1` needs no urlacl or admin |
+
+**Result:** C can ship through the existing exe-only Updates button. Only *phone* access needs a new inbound firewall rule, which comes with the next full installer release.
+
+### Phases (the shop always keeps a working UI)
+
+1. **Step 0:** move the engine out of `MainWindow` into `ServerHost` + view models (§2). The app looks the same.
+2. **Web server in-process, localhost only.** The WPF window stays the main UI. It adds:
+   - a JSON API
+   - live updates over server-sent events
+   - embedded pages
+3. **Web pages up to parity** with the table in §1: dashboard, action sheet, transfer, coin history, rates, settings, Check Setup, backup/updates, health, transactions, tablets. The owner can use both UIs during this phase.
+4. **Phone access.** Off by default. It turns on only after both of these:
+   - the owner enables it
+   - Check Setup sees the firewall rule for the web port (added by the installer, `profile=any`)
+
+   Until then it binds to **loopback only**. An unelevated exe listening on the LAN without a rule can trigger the Windows firewall prompt, and a "Cancel" there leaves a block rule.
+5. **The WPF window shrinks** to a tray icon plus a launcher. Closing the browser never stops the server. The desktop opens the panel in:
+   - an Edge `--app=` window when Edge exists
+   - otherwise the default browser (some iCafe8 images and this dev PC have no Edge)
+
+**Effort:** step 0 1–2 weeks; web UI to parity 4–6 weeks; phone access with pairing and security 1–2 weeks. **About 7–10 weeks in total,** in small PRs.
+
+### Security (phone *management* means writes over the shop LAN)
+
+- **Plain HTTP on shared Wi-Fi.** Customers know the Wi-Fi password, so traffic can be sniffed. Mitigations:
+  - **Pair each phone** by scanning a QR code shown on the server screen. Each phone gets a long random token, has a name, appears in a device list and can be revoked.
+  - **Owner PIN as a second factor**, with lockout (5 wrong attempts = 15 min).
+  - Short sessions.
+  - **Every phone action is logged with the device name** in the event log / Transactions.
+- **Localhost is still an attack surface.** Any web page in a browser on the server PC can try to POST to `localhost` (CSRF) or reach it through DNS rebinding. Every request goes through:
+  - a Host header allow-list
+  - an Origin check
+  - a custom header and anti-forgery token on every write
+  - `SameSite=Strict`, `HttpOnly` cookies
+- **What a phone may do** (owner chooses on the "Phone access" page). Suggested defaults:
+  - add / remove / transfer / clear time: **on**
+  - restart client: on
+  - reboot / shut down PCs: **off** (toggle)
+  - rates, settings, updates, backup restore, phone access itself: **desktop only**
+- The broker's anonymous LAN access is unchanged, and it's out of scope for this change.
+
+### Constraints carried over
+
+- No DB schema change without telling Bantay (it reads `rental.db` directly).
+- No MQTT topic changes.
+- The installer, the OTA exe swap and diskless behaviour stay working at every phase.
+- Writable state stays in `%ProgramData%` / `%LocalAppData%`.
+- Putting the web code inside `RentalServer` / `RentalServer.Core` doesn't touch the `.sln`. A separate `RentalServer.Web` project would, so coordinate with Bantay first.
