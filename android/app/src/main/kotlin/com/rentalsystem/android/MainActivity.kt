@@ -1,12 +1,14 @@
 package com.rentalsystem.android
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Environment
@@ -40,6 +42,7 @@ import com.rentalsystem.android.ota.OtaInstaller
 import com.rentalsystem.android.rates.RateDisplayFormatter
 import com.rentalsystem.android.sessions.SessionTrackerState
 import com.rentalsystem.android.ui.RainbowFrameView
+import java.lang.ref.WeakReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -131,6 +134,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (handOffToExistingKiosk()) {
+            return
+        }
+        app.kioskActivity = WeakReference(this)
         kiosk = KioskController(this)
         devViewVisible = savedInstanceState?.getBoolean(StateDevViewVisible, false) ?: false
 
@@ -509,6 +516,9 @@ class MainActivity : Activity() {
         root.addView(customerView)
         root.addView(devView)
         setContentView(root)
+        // The theme's launch logo has done its job; swap to a plain colour so
+        // it can never show through behind the kiosk layout.
+        window.setBackgroundDrawable(ColorDrawable(0xFF0F172A.toInt()))
 
         // Hardcoded 80% screen brightness — no user-facing controls.
         window.attributes = window.attributes.apply {
@@ -638,7 +648,37 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * Reported 2026-12: after the tablet boots, Slotify opens slowly as Home,
+     * so staff tap the Slotify icon too. Android keeps the Home launch and the
+     * icon launch in separate tasks (different activity types), so singleTask
+     * does not merge them and a second kiosk screen was built. Two screens
+     * fought over Lock Task and the shared Application callbacks, and leaving
+     * maintenance on one let the other re-lock and ask for the admin password
+     * again. Now a second launch brings the first screen forward and closes.
+     */
+    private fun handOffToExistingKiosk(): Boolean {
+        val existing = app.kioskActivity?.get() ?: return false
+        if (existing === this || existing.isFinishing || existing.isDestroyed) {
+            return false
+        }
+        try {
+            getSystemService(ActivityManager::class.java).moveTaskToFront(existing.taskId, 0)
+        } catch (t: RuntimeException) {
+            // Could not bring it forward; keep this launch as a working kiosk
+            // screen (the pre-fix behaviour) rather than leave the user stuck.
+            Log.w(KioskLogTag, "second launch: moveTaskToFront failed; keeping this instance", t)
+            return false
+        }
+        Log.i(KioskLogTag, "second launch: brought existing kiosk (task ${existing.taskId}) forward")
+        finish()
+        return true
+    }
+
     override fun onDestroy() {
+        if (app.kioskActivity?.get() === this) {
+            app.kioskActivity = null
+        }
         adminDialog?.dismiss()
         adminDialog = null
         super.onDestroy()
@@ -2014,6 +2054,7 @@ class MainActivity : Activity() {
         private const val StateDevViewVisible = "devViewVisible"
         private const val LegacyAdminPassword = "admin@123!"
         private const val AdminLogTag = "RentalAdmin"
+        private const val KioskLogTag = "RentalKiosk"
         private const val OnlineBadgeColor: Int = 0xFF22C55E.toInt()
         private const val OfflineBadgeColor: Int = 0xFFEF4444.toInt()
         // Solid green-600 — matches the credit-accepted colour used elsewhere

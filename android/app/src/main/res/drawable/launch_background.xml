@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shown by Android the instant Slotify starts, before any app code runs, so
+     after a boot the tablet shows the Slotify logo right away instead of a
+     blank screen (staff kept tapping the icon thinking it had not opened).
+     Colours match the kiosk screen: dark page, light logo chip. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <color android:color="#0F172A" />
+    </item>
+    <item
+        android:width="260dp"
+        android:height="152dp"
+        android:gravity="center">
+        <shape android:shape="rectangle">
+            <solid android:color="#F7F8FB" />
+            <corners android:radius="18dp" />
+        </shape>
+    </item>
+    <item
+        android:width="220dp"
+        android:height="120dp"
+        android:gravity="center"
+        android:drawable="@drawable/slotify_logo" />
+</layer-list>

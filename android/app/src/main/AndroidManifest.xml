@@ -28,6 +28,11 @@
          Home and avoid the Android Home-app resolver. See UserBootReceiver. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- A second launch (Slotify icon tapped while the Home-started kiosk is
+         still opening after boot) brings the existing kiosk task forward with
+         ActivityManager.moveTaskToFront instead of building a second kiosk. -->
+    <uses-permission android:name="android.permission.REORDER_TASKS" />
+
     <!-- S37: Android 11+ package visibility hides other apps from package
          lookups unless declared here. The tablet launcher needs to discover
          installed launchable apps so server-whitelisted packages can render
