@@ -1,7 +1,7 @@
 using RentalServer.Core.EventLog;
 using System.Collections.ObjectModel;
 using System.Globalization;
-using System.Text.Json;
+
 using System.Windows;
 
 namespace RentalServer;
@@ -71,46 +71,16 @@ public partial class CoinHistoryWindow : Window
     {
         var date = DatePicker.SelectedDate ?? DateTime.Today;
 
-        // Build a [start-of-day, start-of-next-day) UTC range. The DB stores
-        // ISO 8601 UTC; "today's coin history" means coins that fell on the
-        // operator's calendar day, which is local time, so we anchor to local.
-        var localTz = TimeZoneInfo.Local;
-        var startLocal = new DateTimeOffset(date.Date, localTz.GetUtcOffset(date.Date));
-        var endLocal = startLocal.AddDays(1);
-
-        var fromTs = FormatUtc(startLocal);
-        var toTs = FormatUtc(endLocal);
-
-        // Three queries because EventLogQuery filters by a single event_type;
-        // merging is cheaper than adding an OR clause to the repository.
-        // We pull coin drops, admin Add Time, AND admin Remove Time so the
-        // operator's daily view doesn't hide manual time adjustments.
-        IReadOnlyList<EventLogRecord> coinRows;
-        IReadOnlyList<EventLogRecord> claimEndedRows;
-        IReadOnlyList<EventLogRecord> adminAddRows;
-        IReadOnlyList<EventLogRecord> adminRemoveRows;
+        // The rules (local calendar day, starter-claim split, peso amounts,
+        // Remove Time as negative) live in Core's DailyCoinReportBuilder so
+        // the web panel shows the same numbers as this window.
+        DailyCoinReport report;
         try
         {
-            coinRows = await _repository.QueryAsync(new EventLogQuery(
-                FromTs: fromTs,
-                ToTs: toTs,
-                EventType: EventTypes.CoinCredit,
-                StationId: null));
-            claimEndedRows = await _repository.QueryAsync(new EventLogQuery(
-                FromTs: fromTs,
-                ToTs: toTs,
-                EventType: EventTypes.ClaimEnded,
-                StationId: null));
-            adminAddRows = await _repository.QueryAsync(new EventLogQuery(
-                FromTs: fromTs,
-                ToTs: toTs,
-                EventType: EventTypes.AdminCredit,
-                StationId: null));
-            adminRemoveRows = await _repository.QueryAsync(new EventLogQuery(
-                FromTs: fromTs,
-                ToTs: toTs,
-                EventType: EventTypes.AdminRemoveTime,
-                StationId: null));
+            report = await DailyCoinReportBuilder.LoadAsync(
+                _repository,
+                DateOnly.FromDateTime(date),
+                TimeZoneInfo.Local);
         }
         catch (Exception ex)
         {
@@ -123,245 +93,53 @@ public partial class CoinHistoryWindow : Window
             return;
         }
 
-        var starterDisplaySecondsByEventId = BuildStarterDisplaySecondsLookup(
-            coinRows,
-            claimEndedRows);
-
-        var combined = coinRows
-            .Concat(adminAddRows)
-            .Concat(adminRemoveRows)
-            .OrderByDescending(r => r.Id) // latest first
-            .ToList();
-
         _rows.Clear();
-        foreach (var r in combined)
+        foreach (var entry in report.Entries)
         {
-            _rows.Add(MapToRow(r, starterDisplaySecondsByEventId));
+            _rows.Add(MapToRow(entry));
         }
 
-        // Totals — denormalized columns make this a SUM over the in-memory
-        // list. Remove Time events contribute their seconds_credited as a
-        // NEGATIVE in the net-added total so the bottom strip reflects the
-        // operator's actual position for the day.
-        var totalPesos = combined
-            .Select(EffectiveAmountPesos)
-            .Where(pesos => pesos.HasValue)
-            .Sum(pesos => pesos!.Value);
-        var totalAddedSec = combined
-            .Where(r => r.EventType != EventTypes.AdminRemoveTime)
-            .Select(r => DisplaySecondsCredited(r, starterDisplaySecondsByEventId))
-            .Where(seconds => seconds.HasValue)
-            .Sum(seconds => seconds!.Value);
-        var totalRemovedSec = combined
-            .Where(r => r.SecondsCredited.HasValue && r.EventType == EventTypes.AdminRemoveTime)
-            .Sum(r => r.SecondsCredited!.Value);
-        var netSec = totalAddedSec - totalRemovedSec;
-
+        var count = report.Entries.Count;
         TotalsText.Text =
-            combined.Count == 0
+            count == 0
                 ? $"No coin or admin activity on {date:MMM d, yyyy}."
-                : totalRemovedSec == 0
-                    ? $"{combined.Count} event(s) on {date:MMM d, yyyy}.  " +
-                      $"Total ₱{totalPesos}.  Total time added: {FormatDuration(totalAddedSec)}."
-                    : $"{combined.Count} event(s) on {date:MMM d, yyyy}.  " +
-                      $"Total ₱{totalPesos}.  " +
-                      $"Added: {FormatDuration(totalAddedSec)}, " +
-                      $"removed: {FormatDuration(totalRemovedSec)}, " +
-                      $"net: {FormatDuration(netSec)}.";
+                : report.TotalRemovedSeconds == 0
+                    ? $"{count} event(s) on {date:MMM d, yyyy}.  " +
+                      $"Total ₱{report.TotalPesos}.  Total time added: {FormatDuration(report.TotalAddedSeconds)}."
+                    : $"{count} event(s) on {date:MMM d, yyyy}.  " +
+                      $"Total ₱{report.TotalPesos}.  " +
+                      $"Added: {FormatDuration(report.TotalAddedSeconds)}, " +
+                      $"removed: {FormatDuration(report.TotalRemovedSeconds)}, " +
+                      $"net: {FormatDuration(report.NetSeconds)}.";
     }
 
-    private static IReadOnlyDictionary<long, int> BuildStarterDisplaySecondsLookup(
-        IReadOnlyList<EventLogRecord> coinRows,
-        IReadOnlyList<EventLogRecord> claimEndedRows)
+    private static CoinHistoryRow MapToRow(CoinEntry e)
     {
-        var result = new Dictionary<long, int>();
-        var starterSummaries = claimEndedRows
-            .Where(IsStarterClaimSummary)
-            .Select(r => new
-            {
-                ClaimId = GetClaimId(r),
-                TotalPesos = EffectiveClaimTotalPesos(r),
-                TotalSeconds = r.SecondsCredited ?? 0
-            })
-            .Where(x => x.ClaimId is not null && x.TotalPesos is > 0 && x.TotalSeconds > 0)
-            .ToDictionary(x => x.ClaimId!, StringComparer.Ordinal);
-
-        var groupedCoins = coinRows
-            .Where(r => string.Equals(GetRateMode(r), "insert_coin", StringComparison.Ordinal))
-            .Select(r => new { Row = r, ClaimId = GetClaimId(r), Amount = EffectiveAmountPesos(r) })
-            .Where(x => x.ClaimId is not null && x.Amount is > 0)
-            .GroupBy(x => x.ClaimId!, StringComparer.Ordinal);
-
-        foreach (var group in groupedCoins)
-        {
-            if (!starterSummaries.TryGetValue(group.Key, out var summary))
-            {
-                continue;
-            }
-
-            var coins = group.OrderBy(x => x.Row.Id).ToList();
-            var visibleTotalPesos = coins.Sum(x => x.Amount!.Value);
-            var splitByPesos = visibleTotalPesos == summary.TotalPesos
-                ? summary.TotalPesos.Value
-                : visibleTotalPesos;
-            if (splitByPesos <= 0)
-            {
-                continue;
-            }
-
-            var remainingSeconds = summary.TotalSeconds;
-            for (var i = 0; i < coins.Count; i++)
-            {
-                var amount = coins[i].Amount!.Value;
-                var seconds = i == coins.Count - 1
-                    ? remainingSeconds
-                    : (int)Math.Floor((double)summary.TotalSeconds * amount / splitByPesos);
-                seconds = Math.Max(0, seconds);
-                result[coins[i].Row.Id] = seconds;
-                remainingSeconds -= seconds;
-            }
-        }
-
-        return result;
-    }
-
-    private static CoinHistoryRow MapToRow(
-        EventLogRecord r,
-        IReadOnlyDictionary<long, int> starterDisplaySecondsByEventId)
-    {
-        // event_log stores ISO 8601 UTC; display as local HH:mm so the
-        // operator reads "what time did this happen on the wall clock."
-        var local = DateTimeOffset.Parse(
-                r.Ts,
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal)
-            .ToLocalTime();
-
-        var amountPesos = EffectiveAmountPesos(r);
-        var amountText = r.AmountPesos is > 0
-            ? $"₱{r.AmountPesos}"
-            : "—"; // admin Add Time / Remove Time has no peso amount
-        if (amountPesos is > 0)
-        {
-            amountText = $"\u20b1{amountPesos}";
-        }
-
-        var isPendingStarterCoin =
-            r.EventType == EventTypes.CoinCredit &&
-            string.Equals(GetRateMode(r), "insert_coin", StringComparison.Ordinal) &&
-            DisplaySecondsCredited(r, starterDisplaySecondsByEventId) is null or <= 0;
-
-        var displaySeconds = DisplaySecondsCredited(r, starterDisplaySecondsByEventId);
-        var addedText = isPendingStarterCoin
+        var addedText = e.BelowMinimum
             ? "Below minimum"
-            : displaySeconds is > 0
-            ? (r.EventType == EventTypes.AdminRemoveTime
-                ? $"-{FormatDuration(displaySeconds.Value)}"
-                : FormatDuration(displaySeconds.Value))
-            : "—";
+            : e.Seconds is > 0
+                ? (e.Kind == CoinEntryKind.AdminRemove
+                    ? $"-{FormatDuration(e.Seconds.Value)}"
+                    : FormatDuration(e.Seconds.Value))
+                : "—";
 
-        var addedForeground = isPendingStarterCoin ? "#C62828" : "#222222";
-
-        var sourceLabel = r.EventType switch
+        var sourceLabel = e.Kind switch
         {
-            EventTypes.CoinCredit when string.Equals(GetRateMode(r), "insert_coin", StringComparison.Ordinal) => "Starter coin",
-            EventTypes.CoinCredit when string.Equals(GetRateMode(r), "add_time", StringComparison.Ordinal) => "Add-time coin",
-            EventTypes.CoinCredit => "Coin drop",
-            EventTypes.AdminCredit => "Add Time (admin)",
-            EventTypes.AdminRemoveTime => "Remove Time (admin)",
-            _ => r.EventType
+            CoinEntryKind.StarterCoin => "Starter coin",
+            CoinEntryKind.AddTimeCoin => "Add-time coin",
+            CoinEntryKind.Coin => "Coin drop",
+            CoinEntryKind.AdminAdd => "Add Time (admin)",
+            CoinEntryKind.AdminRemove => "Remove Time (admin)",
+            _ => e.Kind.ToString()
         };
 
         return new CoinHistoryRow(
-            TimeOfDay: local.ToString("HH:mm", CultureInfo.InvariantCulture),
-            Station: r.StationId ?? "(unknown)",
-            AmountText: amountText,
+            TimeOfDay: e.AtLocal.ToString("HH:mm", CultureInfo.InvariantCulture),
+            Station: e.StationId,
+            AmountText: e.Pesos is > 0 ? $"₱{e.Pesos}" : "—",
             AddedText: addedText,
-            AddedForeground: addedForeground,
+            AddedForeground: e.BelowMinimum ? "#C62828" : "#222222",
             SourceLabel: sourceLabel);
-    }
-
-    private static int? DisplaySecondsCredited(
-        EventLogRecord r,
-        IReadOnlyDictionary<long, int> starterDisplaySecondsByEventId)
-    {
-        return starterDisplaySecondsByEventId.TryGetValue(r.Id, out var splitSeconds)
-            ? splitSeconds
-            : r.SecondsCredited;
-    }
-
-    private static int? EffectiveAmountPesos(EventLogRecord r) => CoinAmounts.EffectiveAmountPesos(r);
-
-    private static int? EffectiveClaimTotalPesos(EventLogRecord r)
-    {
-        var amount = r.AmountPesos;
-        if (string.IsNullOrWhiteSpace(r.Payload))
-        {
-            return amount;
-        }
-
-        try
-        {
-            using var document = JsonDocument.Parse(r.Payload);
-            var root = document.RootElement;
-
-            if (root.TryGetProperty("accumulatedPesos", out var accumulatedPesosElement) &&
-                accumulatedPesosElement.TryGetInt32(out var accumulatedPesos) &&
-                accumulatedPesos > 0)
-            {
-                amount = amount.HasValue ? Math.Max(amount.Value, accumulatedPesos) : accumulatedPesos;
-            }
-        }
-        catch (JsonException)
-        {
-        }
-
-        return amount;
-    }
-
-    private static bool IsStarterClaimSummary(EventLogRecord r)
-    {
-        return r.EventType == EventTypes.ClaimEnded &&
-               r.SecondsCredited is > 0 &&
-               string.Equals(GetRateMode(r), "insert_coin", StringComparison.Ordinal);
-    }
-
-    private static string? GetClaimId(EventLogRecord r)
-    {
-        return GetPayloadString(r, "claimId");
-    }
-
-    private static string? GetRateMode(EventLogRecord r)
-    {
-        return GetPayloadString(r, "rateMode");
-    }
-
-    private static string? GetPayloadString(EventLogRecord r, string propertyName)
-    {
-        if (string.IsNullOrWhiteSpace(r.Payload))
-        {
-            return null;
-        }
-
-        try
-        {
-            using var document = JsonDocument.Parse(r.Payload);
-            return document.RootElement.TryGetProperty(propertyName, out var value) &&
-                   value.ValueKind == JsonValueKind.String
-                ? value.GetString()
-                : null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
-    private static string FormatUtc(DateTimeOffset value)
-    {
-        return value.UtcDateTime.ToString(
-            "yyyy-MM-ddTHH:mm:ss.fffZ",
-            CultureInfo.InvariantCulture);
     }
 
     private static string FormatDuration(int totalSeconds)
