@@ -94,7 +94,9 @@ Transfer is allowed only when all of these hold:
 - the target has **0 s** (locked / no time)
 - no add-time action is in progress
 
-Today the owner must Ctrl-click **exactly two** grid rows, and then a button elsewhere lights up. Nothing explains why it is grey. In v1.3.3 owners report it is *always* grey. BugFixer is fixing the root cause in v1.3.4, and it's being confirmed with them.
+Today the owner must Ctrl-click **exactly two** grid rows, and then a button elsewhere lights up. Nothing explains why it is grey. In v1.3.3 owners report it is *always* grey. **Root cause (BugFixer, v1.3.4, commit `5acb4c8`):** the rule only enabled Transfer with exactly two rows selected, so with the usual one-row selection it was always grey. The rule now lives in `RentalServer.Core/Admin/TransferTimePlanner.cs` (8 tests). **The redesign must call `TransferTimePlanner.Plan()` and not re-implement the rule.**
+- **Source:** an online PC (not a tablet or phone) with time left and no open coin claim.
+- **Targets:** `Plan().Targets` = online PCs with no time and no open claim. A valid two-row pair still works.
 
 **Redesign fix (all options):** start the transfer from the source PC's action sheet: "Ilipat ang oras → pick target".
 
