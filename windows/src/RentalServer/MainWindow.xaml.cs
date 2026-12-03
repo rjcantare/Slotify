@@ -1283,13 +1283,111 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (!TryGetSelectedTransferPair(out var source, out var target, out var reason))
+        var plan = BuildTransferPlan();
+        if (!plan.CanStart || plan.Source is null)
+        {
+            SetAddTimeStatus(plan.Reason, isError: true);
+            return;
+        }
+
+        var targetId = plan.Target?.StationId ?? PickTransferTarget(plan.Source.StationId, plan.Targets);
+        if (targetId is null)
+        {
+            return;
+        }
+
+        var source = _stations.FirstOrDefault(r => string.Equals(r.StationId, plan.Source.StationId, StringComparison.OrdinalIgnoreCase));
+        var target = _stations.FirstOrDefault(r => string.Equals(r.StationId, targetId, StringComparison.OrdinalIgnoreCase));
+        if (source is null || target is null)
+        {
+            SetAddTimeStatus("That PC is no longer in the list.", isError: true);
+            return;
+        }
+
+        if (!CanTransferTime(source, target, out var reason))
         {
             SetAddTimeStatus(reason, isError: true);
             return;
         }
 
         await ConfirmAndTransferTimeAsync(source, target);
+    }
+
+    private RentalServer.Core.Admin.TransferPlan BuildTransferPlan()
+    {
+        RentalServer.Core.Admin.TransferCandidate ToCandidate(StationGridRow row) => new(
+            row.StationId,
+            row.DeviceType,
+            row.IsOnline,
+            row.HasActiveClaim,
+            _sessionService.GetLiveRemainingSeconds(row.StationId));
+
+        return RentalServer.Core.Admin.TransferTimePlanner.Plan(
+            GetSelectedRows().Select(ToCandidate).ToArray(),
+            _stations.Select(ToCandidate).ToArray());
+    }
+
+    // Small picker: "Transfer pc-03's time to which PC?" Returns the chosen
+    // station id, or null when the operator cancels.
+    private string? PickTransferTarget(
+        string sourceId,
+        IReadOnlyList<RentalServer.Core.Admin.TransferCandidate> targets)
+    {
+        var list = new System.Windows.Controls.ListBox
+        {
+            Height = 220,
+            Width = 260,
+            Margin = new Thickness(0, 8, 0, 0),
+            FontSize = 14,
+            ItemsSource = targets.Select(t => t.StationId).ToList(),
+            SelectedIndex = 0
+        };
+
+        string? chosen = null;
+        var dialog = new Window
+        {
+            Title = "Transfer Time",
+            Owner = this,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.NoResize,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            ShowInTaskbar = false
+        };
+
+        var ok = new System.Windows.Controls.Button { Content = "Next", Width = 90, IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
+        var cancel = new System.Windows.Controls.Button { Content = "Cancel", Width = 90, IsCancel = true };
+        ok.Click += (_, _) =>
+        {
+            chosen = list.SelectedItem as string;
+            dialog.DialogResult = chosen is not null;
+        };
+        list.MouseDoubleClick += (_, _) =>
+        {
+            chosen = list.SelectedItem as string;
+            if (chosen is not null) dialog.DialogResult = true;
+        };
+
+        var buttons = new System.Windows.Controls.StackPanel
+        {
+            Orientation = System.Windows.Controls.Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 12, 0, 0)
+        };
+        buttons.Children.Add(ok);
+        buttons.Children.Add(cancel);
+
+        var panel = new System.Windows.Controls.StackPanel { Margin = new Thickness(18) };
+        panel.Children.Add(new System.Windows.Controls.TextBlock
+        {
+            Text = $"Transfer {sourceId}'s time to which locked PC?",
+            FontSize = 14,
+            FontWeight = FontWeights.SemiBold
+        });
+        panel.Children.Add(list);
+        panel.Children.Add(buttons);
+        dialog.Content = panel;
+
+        return dialog.ShowDialog() == true ? chosen : null;
     }
 
     private async void OnReleaseAcceptorClicked(object sender, RoutedEventArgs e)
@@ -2521,49 +2619,6 @@ public partial class MainWindow : Window
         return true;
     }
 
-    private bool TryGetSelectedTransferPair(
-        out StationGridRow source,
-        out StationGridRow target,
-        out string reason)
-    {
-        source = null!;
-        target = null!;
-        reason = string.Empty;
-
-        var selected = GetSelectedRows();
-        if (selected.Length != 2)
-        {
-            reason = "Select exactly two online PCs: one with time, one locked/no-time.";
-            return false;
-        }
-
-        var invalid = selected
-            .Where(row => !row.IsOnline || !string.Equals(row.DeviceType, "pc", StringComparison.OrdinalIgnoreCase))
-            .ToArray();
-        if (invalid.Length > 0)
-        {
-            reason = $"Transfer Time only works between online PCs. Invalid: {FormatStationList(invalid)}.";
-            return false;
-        }
-
-        var withTime = selected
-            .Where(row => (_sessionService.GetLiveRemainingSeconds(row.StationId) ?? 0) > 0)
-            .ToArray();
-        var withoutTime = selected
-            .Where(row => (_sessionService.GetLiveRemainingSeconds(row.StationId) ?? 0) <= 0)
-            .ToArray();
-
-        if (withTime.Length != 1 || withoutTime.Length != 1)
-        {
-            reason = "Select one PC with active time and one locked/no-time PC.";
-            return false;
-        }
-
-        source = withTime[0];
-        target = withoutTime[0];
-        return CanTransferTime(source, target, out reason);
-    }
-
     private async Task ConfirmAndTransferTimeAsync(StationGridRow source, StationGridRow target)
     {
         var remaining = _sessionService.GetLiveRemainingSeconds(source.StationId) ?? 0;
@@ -2889,11 +2944,20 @@ public partial class MainWindow : Window
         RemoveTime60Button.IsEnabled = canAct;
         RemoveTime120Button.IsEnabled = canAct;
         ClearTimeButton.IsEnabled = canAct;
-        TransferTimeButton.IsEnabled =
-            !_isAddingTime &&
-            selectedRows.Length == 2 &&
-            TryGetSelectedTransferPair(out _, out _, out _);
+        // v1.3.4: one selected PC with time is enough (the target is picked on
+        // click). The old rule needed two rows selected at once, so with the
+        // normal single selection the button was always grayed out.
+        var transferPlan = BuildTransferPlan();
+        TransferTimeButton.IsEnabled = !_isAddingTime && transferPlan.CanStart;
         HeaderTransferTimeButton.IsEnabled = TransferTimeButton.IsEnabled;
+        var transferTip = transferPlan.CanStart
+            ? "Move this PC's remaining time to a locked PC."
+            : transferPlan.Reason;
+        foreach (var button in new[] { TransferTimeButton, HeaderTransferTimeButton })
+        {
+            button.ToolTip = transferTip;
+            System.Windows.Controls.ToolTipService.SetShowOnDisabled(button, true);
+        }
         ReleaseAcceptorButton.IsEnabled =
             !_isReleasingAcceptor &&
             _acceptors.Any(a => a.IsOnline);
