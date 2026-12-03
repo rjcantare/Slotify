@@ -205,7 +205,7 @@ public static class SetupChecker
         const string area = "Auto-detect (discovery)";
 
         r.Add(s.UdpDiscoveryRunning
-            ? new(area, "LAN broadcast (PCs)", CheckStatus.Pass, "Broadcasting the server address every 10 seconds on UDP 1884.")
+            ? new(area, "LAN broadcast (PCs)", CheckStatus.Pass, "Broadcasting the server address every 2 seconds on UDP 1884.")
             : new(area, "LAN broadcast (PCs)", CheckStatus.Fail,
                 "Not running. PCs set to \"auto\" can't find the server.",
                 "I-restart ang Slotify Server. Habang hindi pa ayos, i-type ang server IP sa client installer imbes na \"auto\"."));

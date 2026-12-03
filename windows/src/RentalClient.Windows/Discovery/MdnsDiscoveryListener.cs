@@ -20,7 +20,7 @@ public static class MdnsDiscoveryListener
     /// Browses for the Slotify broker service and resolves the first match to a
     /// host/port. Returns null on timeout or error.
     /// </summary>
-    public static async Task<DiscoveryResult?> DiscoverAsync(TimeSpan? timeout = null)
+    public static async Task<DiscoveryResult?> DiscoverAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)
     {
         var effectiveTimeout = timeout ?? DefaultTimeout;
         var tcs = new TaskCompletionSource<DiscoveryResult?>(
@@ -54,7 +54,7 @@ public static class MdnsDiscoveryListener
 
             sd.QueryServiceInstances(MdnsDiscovery.ServiceType);
 
-            var completed = await Task.WhenAny(tcs.Task, Task.Delay(effectiveTimeout));
+            var completed = await Task.WhenAny(tcs.Task, Task.Delay(effectiveTimeout, cancellationToken));
             return completed == tcs.Task ? await tcs.Task : null;
         }
         catch

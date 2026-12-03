@@ -22,16 +22,28 @@ public static class UdpDiscoveryListener
     /// Returns the broker host and port, or null if nothing is received
     /// within 5 seconds.
     /// </summary>
-    public static async Task<DiscoveryResult?> DiscoverAsync(TimeSpan? timeout = null)
+    public static async Task<DiscoveryResult?> DiscoverAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)
     {
         var effectiveTimeout = timeout ?? DefaultTimeout;
 
-        using var udp = new UdpClient(Port);
+        UdpClient udp;
+        try
+        {
+            udp = new UdpClient(Port);
+        }
+        catch (SocketException)
+        {
+            // Port busy (e.g. a previous listener is still closing): no result.
+            return null;
+        }
+
+        using var _ = udp;
         udp.EnableBroadcast = true;
 
         try
         {
-            using var cts = new CancellationTokenSource(effectiveTimeout);
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            cts.CancelAfter(effectiveTimeout);
             var receive = udp.ReceiveAsync().WaitAsync(cts.Token);
 
             var result = await receive;

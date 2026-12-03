@@ -8,13 +8,13 @@ using RentalShared.Discovery;
 namespace RentalServer;
 
 /// <summary>
-/// Broadcasts the broker host/port to the LAN every ~10 s so clients configured
+/// Broadcasts the broker host/port to the LAN every 2 s (v1.3.4; was 10 s) so clients configured
 /// with broker.host="auto" can find the server without a hardcoded IP.
 /// </summary>
 public sealed class UdpDiscoveryBroadcaster : IDisposable
 {
     private const int Port = 1884;
-    private const int IntervalMs = 10_000;
+    private const int IntervalMs = 2_000; // a ~200-byte packet; cheap on a LAN, and PCs find the server within 2 s
 
     private readonly string _brokerHost;
     private readonly int _brokerPort;

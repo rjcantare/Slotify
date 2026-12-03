@@ -106,10 +106,15 @@ public sealed class StationMqttClient : IAsyncDisposable
 
         if (IsAutoDiscovery(_brokerHost))
         {
-            // mDNS first (reaches Wi-Fi and wired); UDP broadcast as a wired-LAN
-            // backstop. Same broker resolution the tablets/ESP32 use.
-            var discovered = await MdnsDiscoveryListener.DiscoverAsync()
-                             ?? await UdpDiscoveryListener.DiscoverAsync();
+            // v1.3.4: mDNS and the LAN broadcast run at the same time and the
+            // first answer wins (was mDNS for up to 8 s, THEN the broadcast).
+            var discovered = await DiscoveryRace.FirstAsync<DiscoveryResult>(
+                new Func<CancellationToken, Task<DiscoveryResult?>>[]
+                {
+                    ct => MdnsDiscoveryListener.DiscoverAsync(cancellationToken: ct),
+                    ct => UdpDiscoveryListener.DiscoverAsync(cancellationToken: ct)
+                },
+                cancellationToken);
             if (discovered is not null)
             {
                 _brokerHost = discovered.BrokerHost;
