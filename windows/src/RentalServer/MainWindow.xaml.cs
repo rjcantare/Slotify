@@ -33,8 +33,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using RentalServer.Host;
-using static RentalServer.Host.ServerEnvironment;
+using RentalServer.Engine;
+using static RentalServer.Engine.ServerEnvironment;
 
 namespace RentalServer;
 
@@ -1337,23 +1337,25 @@ public partial class MainWindow : Window
     // confirms the station actually received the command, rather than leaving
     // it at "sent". For reboot/shutdown the client acks before it tears down,
     // so this typically lands a moment before the station drops offline.
-    // The host parses the ack and looks up the label; this only shows it.
+    // The host parses the ack; the label is looked up here on the UI thread,
+    // so it runs after the click handler stored it (same order as before).
     private void ShowCommandAck(CommandAckReport ack)
     {
+        var label = _host.TakeCommandLabel(ack.RequestId);
         switch (ack.Result)
         {
             case "rejected":
                 var why = string.IsNullOrWhiteSpace(ack.Detail) ? "no reason given" : ack.Detail;
-                SetAddTimeStatus($"{ack.Label}: {ack.StationId} rejected the command — {why}.", isError: true);
+                SetAddTimeStatus($"{label}: {ack.StationId} rejected the command — {why}.", isError: true);
                 break;
 
             case "acknowledged":
             case "completed":
-                SetAddTimeStatus($"{ack.Label}: {ack.StationId} acknowledged the command.", isError: false);
+                SetAddTimeStatus($"{label}: {ack.StationId} acknowledged the command.", isError: false);
                 break;
 
             default:
-                SetAddTimeStatus($"{ack.Label}: {ack.StationId} responded ({ack.Result}).", isError: false);
+                SetAddTimeStatus($"{label}: {ack.StationId} responded ({ack.Result}).", isError: false);
                 break;
         }
     }

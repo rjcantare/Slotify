@@ -19,9 +19,9 @@ using RentalServer.Core.TabletAdmin;
 using RentalServer.Core.TabletApps;
 using RentalServer.Core.Time;
 using RentalShared.Mqtt;
-using static RentalServer.Host.ServerEnvironment;
+using static RentalServer.Engine.ServerEnvironment;
 
-namespace RentalServer.Host;
+namespace RentalServer.Engine;
 
 /// <summary>
 /// The Slotify server engine without any UI: repositories, services, MQTT
@@ -405,6 +405,13 @@ public sealed class ServerHost : IAsyncDisposable
     }
 
     /// <summary>
+    /// The label stored for an admin command, or "Command" for one we no
+    /// longer remember (e.g. after a server restart). Removes it.
+    /// </summary>
+    public string TakeCommandLabel(string requestId) =>
+        _pendingCommandLabels.TryRemove(requestId, out var label) ? label : "Command";
+
+    /// <summary>
     /// After the operator turns an acceptor's LED off by hand, stop treating
     /// its claim as open (same as the window did before the host existed).
     /// </summary>
@@ -596,10 +603,9 @@ public sealed class ServerHost : IAsyncDisposable
             return Task.CompletedTask;
         }
 
-        // Prefer the label captured at dispatch; fall back to a generic one
-        // for acks we no longer remember (e.g. after a server restart).
-        var label = _pendingCommandLabels.TryRemove(message.RequestId, out var known) ? known : "Command";
-        CommandAcknowledged?.Invoke(this, new CommandAckReport(stationId, label, message.Result, message.Detail));
+        // The UI looks the label up (TakeCommandLabel) on its own thread, so
+        // it runs after the click handler has stored it, as it did before.
+        CommandAcknowledged?.Invoke(this, new CommandAckReport(stationId, message.RequestId, message.Result, message.Detail));
         return Task.CompletedTask;
     }
 
@@ -788,7 +794,7 @@ public sealed class ServerHost : IAsyncDisposable
     private void ReportStatus(MqttConnectionStatus status) => StatusReported?.Invoke(this, status);
 }
 
-public sealed record CommandAckReport(string StationId, string Label, string? Result, string? Detail);
+public sealed record CommandAckReport(string StationId, string RequestId, string? Result, string? Detail);
 
 public enum BackupState { Running, Completed, Failed, Cancelled, Busy, AlreadyDoneToday }
 

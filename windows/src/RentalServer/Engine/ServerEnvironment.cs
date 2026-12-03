@@ -8,7 +8,7 @@ using RentalServer.Core.Backups;
 using RentalServer.Core.Mqtt;
 using RentalServer.Core.Persistence;
 
-namespace RentalServer.Host;
+namespace RentalServer.Engine;
 
 /// <summary>
 /// UI-free helpers for the server's environment: appsettings, LAN address,
