@@ -9,8 +9,10 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
+import com.rentalsystem.android.admin.AdminAccessGate
 import com.rentalsystem.android.admin.TabletAdminConfigStore
 import com.rentalsystem.android.apps.InstalledAppInventory
 import com.rentalsystem.android.audio.AndroidCountdownWarningSoundPlayer
@@ -121,6 +123,10 @@ class RentalAndroidApplication : Application() {
     @Volatile
     var tabletAdminConfig: TabletAdminConfigMessage? = null
         private set
+
+    // Admin maintenance flag + wrong-password lockout. Process-level so a
+    // recreated MainActivity does not forget it and ask for the password again.
+    val adminAccessGate = AdminAccessGate(clock = { SystemClock.elapsedRealtime() })
 
     var abusePreventionConfig: AbusePreventionConfigMessage? = null
         private set
