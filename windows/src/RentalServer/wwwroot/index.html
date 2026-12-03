@@ -38,8 +38,8 @@
   <aside class="side">
     <div class="brand"><svg class="brand-mark" aria-hidden="true"><use href="#logo"/></svg><div><div class="t" translate="no">Slotify</div><div class="v" id="version">Server</div></div></div>
     <nav class="nav" aria-label="Main">
-      <a class="on" aria-current="page"><svg aria-hidden="true"><use href="#i-grid"/></svg>Mga Unit</a>
-      <a class="soon"><svg aria-hidden="true"><use href="#i-coin"/></svg>Kita &amp; barya<small>soon</small></a>
+      <a href="#units" data-view="units" class="on" aria-current="page"><svg aria-hidden="true"><use href="#i-grid"/></svg>Mga Unit</a>
+      <a href="#coins" data-view="coins"><svg aria-hidden="true"><use href="#i-coin"/></svg>Kita &amp; barya</a>
       <a class="soon"><svg aria-hidden="true"><use href="#i-list"/></svg>Transactions<small>soon</small></a>
       <div class="sec">Settings</div>
       <a class="soon"><svg aria-hidden="true"><use href="#i-tag"/></svg>Rates<small>soon</small></a>
@@ -58,6 +58,7 @@
 
   <main class="main" id="main">
     <div class="banner" id="banner" role="alert">Nawala ang koneksyon sa Slotify Server. Sinusubukang kumonekta ulit…</div>
+    <section class="view" id="view-units">
     <div class="top">
       <div><h1 id="greeting">Mga Unit</h1><div class="sub" id="subline">&nbsp;</div></div>
       <span class="sp"></span>
@@ -96,9 +97,47 @@
         <aside class="sheet" id="sheet"></aside>
       </div>
     </div>
+    </section>
+
+    <section class="view" id="view-coins" hidden>
+      <div class="top">
+        <div><h1>Kita &amp; barya</h1><div class="sub" id="coinsSub">Lahat ng pumasok sa coin box</div></div>
+        <span class="sp"></span>
+        <div class="seg" role="group" aria-label="Araw" id="daySeg">
+          <span role="button" tabindex="0" data-d="0" aria-pressed="true">Ngayon</span>
+          <span role="button" tabindex="0" data-d="1" aria-pressed="false">Kahapon</span>
+        </div>
+        <label class="datepick"><span class="sr">Pumili ng araw</span><input type="date" id="dayPick" class="inp"></label>
+      </div>
+      <div class="content">
+        <div class="kpis">
+          <div class="kpi hero"><div class="l" id="cTotalLbl">Kabuuan ngayong araw</div><div class="n num" id="cTotal">₱0</div><div class="s" id="cTotalSub">&nbsp;</div></div>
+          <div class="kpi"><div class="ic t-amber"><svg aria-hidden="true"><use href="#i-clock"/></svg></div><div class="l">Peak hour</div><div class="n num" id="cPeak">—</div><div class="s" id="cPeakSub">&nbsp;</div></div>
+          <div class="kpi"><div class="ic t-green"><svg aria-hidden="true"><use href="#i-pc"/></svg></div><div class="l">Top unit</div><div class="n num" id="cTop">—</div><div class="s" id="cTopSub">&nbsp;</div></div>
+          <div class="kpi"><div class="ic t-violet"><svg aria-hidden="true"><use href="#i-coin"/></svg></div><div class="l">Libreng oras (admin)</div><div class="n num" id="cAdminFree">0</div><div class="s" id="cAdminFreeSub">hindi kasama sa kita</div></div>
+        </div>
+        <div class="two">
+          <div class="card">
+            <div class="ch"><h3>Kita kada oras</h3><span class="sp"></span><span class="legend"><span><i class="l-coin"></i><span id="legNow">Ngayon</span></span><span><i class="l-prev"></i><span id="legPrev">Kahapon</span></span></span></div>
+            <svg id="area" class="area" viewBox="0 0 640 230" role="img" aria-label="Kita kada oras"></svg>
+          </div>
+          <div class="card">
+            <div class="ch"><h3>Saan galing</h3></div>
+            <div class="split" id="split"></div>
+            <table class="units-table"><tbody id="perUnit"></tbody></table>
+          </div>
+        </div>
+        <div class="card list-card">
+          <div class="ch"><h3>Mga hulog</h3><span class="sp"></span><input class="inp" id="coinSearch" type="search" placeholder="Hanapin: PC-05, ₱20…" aria-label="Hanapin sa mga hulog" autocomplete="off"></div>
+          <table><thead><tr><th>Oras</th><th>Unit</th><th>Galing sa</th><th class="r">Halaga</th><th class="r">Oras na nadagdag</th></tr></thead><tbody id="coinRows"></tbody></table>
+          <div class="empty-row" id="coinEmpty" hidden>Wala pang hulog sa araw na ito.</div>
+        </div>
+      </div>
+    </section>
   </main>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="app.js"></script>
+<script src="coins.js"></script>
 </body>
 </html>

@@ -75,6 +75,13 @@ public sealed class WebPanel : IAsyncDisposable
             });
             app.MapGet("/api/stream", StreamAsync);
 
+            // Kita & barya page: one local day, ?date=yyyy-MM-dd (default today).
+            app.MapGet("/api/coins", async (string? date, CancellationToken ct) =>
+            {
+                var day = DateOnly.TryParseExact(date, "yyyy-MM-dd", out var d) ? d : DateOnly.FromDateTime(DateTime.Today);
+                return Results.Json(await CoinsPage.BuildAsync(_host, day, ct), Json);
+            });
+
             // Station time actions (step 3). The guard above requires the
             // panel's own origin + X-Slotify-Panel header on every POST.
             app.MapPost("/api/units/{id}/add", async (string id, TimeBody body, CancellationToken ct) =>
