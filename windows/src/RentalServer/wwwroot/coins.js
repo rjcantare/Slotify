@@ -38,7 +38,7 @@
   // ---------- Router ----------
 
   function show(view) {
-    ["units", "coins"].forEach(function (v) { $("view-" + v).hidden = v !== view; });
+    document.querySelectorAll("section.view").forEach(function (s) { s.hidden = s.id !== "view-" + view; });
     document.querySelectorAll(".nav a[data-view]").forEach(function (a) {
       var on = a.dataset.view === view;
       a.classList.toggle("on", on);
@@ -46,8 +46,13 @@
     });
     clearInterval(timer);
     if (view === "coins") { load(); timer = setInterval(function () { if (data && data.isToday) load(); }, 20000); }
+    // Other pages (setup.js, …) listen for this and load their data.
+    document.dispatchEvent(new CustomEvent("slotify:view", { detail: view }));
   }
-  function route() { show(location.hash === "#coins" ? "coins" : "units"); }
+  function route() {
+    var v = location.hash.replace("#", "");
+    show(document.getElementById("view-" + v) ? v : "units");
+  }
   window.addEventListener("hashchange", route);
 
   // ---------- Day picker ----------
@@ -208,5 +213,6 @@
   }
 
   setDay(new Date());
-  route();
+  // Run after every page script has loaded, so their listeners see the first view.
+  window.addEventListener("load", route);
 })();

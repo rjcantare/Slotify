@@ -402,3 +402,15 @@ select.inp{background-color:var(--surface);color:var(--text)}
 .empty-row{padding:22px 18px;color:var(--muted);text-align:center}
 @media (max-width:900px){.two{grid-template-columns:1fr}.list-card .inp{width:140px}}
 @media (max-width:600px){.top{flex-wrap:wrap}.top h1{font-size:19px}.datepick .inp{width:150px}}
+/* Page: Check Setup */
+.hero-check .score .score-track{fill:none;stroke:#ffffff1a;stroke-width:5}
+.hero-check .score .score-fill{fill:none;stroke:#E0A528;stroke-width:5;stroke-linecap:round;transform:rotate(-90deg);transform-box:fill-box;transform-origin:center}
+.hero-check .score .score-text{font-size:9px;font-weight:800;fill:#fff}
+.hero-check.is-ok .score .score-fill{stroke:#3DD598}
+.hero-check.is-bad .score .score-fill{stroke:#FF8A57}
+.hero-check .chips{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.chk-body{flex:1;min-width:0}
+.chk .d{overflow-wrap:anywhere}
+.setup-ok{margin-top:18px}
+#setupProblems{margin-bottom:0}
+.nav a .nb[hidden]{display:none}

@@ -82,6 +82,25 @@ public sealed class WebPanel : IAsyncDisposable
                 return Results.Json(await CoinsPage.BuildAsync(_host, day, ct), Json);
             });
 
+            // Check Setup page: the same SetupChecker rules as the window.
+            app.MapGet("/api/setup", async () =>
+            {
+                var snapshot = await _host.GatherSetupSnapshotAsync();
+                var results = RentalServer.Core.SetupCheck.SetupChecker.Evaluate(snapshot);
+                return Results.Json(new
+                {
+                    results = results.Select(r => new
+                    {
+                        area = r.Area,
+                        title = r.Title,
+                        status = r.Status.ToString().ToLowerInvariant(),
+                        detail = r.Detail,
+                        fix = r.Status == RentalServer.Core.SetupCheck.CheckStatus.Pass ? string.Empty : r.Fix
+                    }),
+                    report = RentalServer.Core.SetupCheck.SetupChecker.BuildReport(snapshot, results)
+                }, Json);
+            });
+
             // Station time actions (step 3). The guard above requires the
             // panel's own origin + X-Slotify-Panel header on every POST.
             app.MapPost("/api/units/{id}/add", async (string id, TimeBody body, CancellationToken ct) =>
