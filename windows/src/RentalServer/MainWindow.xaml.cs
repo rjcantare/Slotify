@@ -132,6 +132,29 @@ public partial class MainWindow : Window
         await _host.ConnectAsync();
     }
 
+    // UI makeover preview: the new web panel, served by this server on
+    // 127.0.0.1 only. Opens in the default browser.
+    private void OnOpenWebPanelClicked(object sender, RoutedEventArgs e)
+    {
+        if (!_host.WebPanelRunning)
+        {
+            MessageBox.Show(this,
+                $"The web panel is not running (port {RentalServer.Engine.Web.WebPanel.Port} may be in use).",
+                "Web panel", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(RentalServer.Engine.Web.WebPanel.LocalUrl) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"Could not open the browser: {ex.Message}\n\nOpen {RentalServer.Engine.Web.WebPanel.LocalUrl} by hand.",
+                "Web panel", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     // S22: opens the audit-log explorer. Read-only against the shared
     // EventLogRepository so a long-running query never blocks the main
     // window's tick loop.

@@ -19,6 +19,7 @@ using RentalServer.Core.TabletAdmin;
 using RentalServer.Core.TabletApps;
 using RentalServer.Core.Time;
 using RentalShared.Mqtt;
+using RentalServer.Engine.Web;
 using static RentalServer.Engine.ServerEnvironment;
 
 namespace RentalServer.Engine;
@@ -54,6 +55,8 @@ public sealed class ServerHost : IAsyncDisposable
     private OnlineUpdatePoller? _onlineUpdatePoller;
 
     private volatile IReadOnlyList<StationRecord> _stationsSnapshot = Array.Empty<StationRecord>();
+    private volatile IReadOnlyList<AcceptorRecord> _acceptorsSnapshot = Array.Empty<AcceptorRecord>();
+    private readonly WebPanel _webPanel;
     private volatile ClaimRecord? _activeClaim;
     private volatile PcPolicyConfig _pcPolicyConfig = PcPolicyConfig.Default;
     private int _isBackingUp;
@@ -155,6 +158,8 @@ public sealed class ServerHost : IAsyncDisposable
         // The host keeps its own copy of the station list and the open coin
         // claim, so auto idle shutdown no longer depends on the UI grid.
         StationRegistry.StationsChanged += (_, stations) => _stationsSnapshot = stations;
+        AcceptorRegistry.AcceptorsChanged += (_, acceptors) => _acceptorsSnapshot = acceptors;
+        _webPanel = new WebPanel(this);
         Claims.ClaimGranted += (_, claim) => _activeClaim = claim;
         Claims.ClaimResolved += (_, claim) =>
         {
@@ -207,6 +212,14 @@ public sealed class ServerHost : IAsyncDisposable
 
     /// <summary>The station whose coin claim window is open, if any.</summary>
     public string? ActiveClaimStationId => _activeClaim?.StationId;
+
+    /// <summary>The latest coin acceptor list.</summary>
+    public IReadOnlyList<AcceptorRecord> CurrentAcceptors => _acceptorsSnapshot;
+
+    /// <summary>Short backup status for the web panel, e.g. "OK 6:00 AM".</summary>
+    public string? LastBackupText { get; private set; }
+
+    public bool WebPanelRunning => _webPanel.IsRunning;
 
     public PcPolicyConfig PcPolicy => _pcPolicyConfig;
     public bool IsBackingUp => Volatile.Read(ref _isBackingUp) == 1;
@@ -349,6 +362,10 @@ public sealed class ServerHost : IAsyncDisposable
             Debug.WriteLine($"[online-update] poller failed to start: {ex.Message}");
         }
 
+        // Web panel (UI makeover): loopback only for now. A busy port is
+        // logged and skipped; the rest of the server keeps running.
+        await _webPanel.StartAsync();
+
         return true;
     }
 
@@ -389,6 +406,7 @@ public sealed class ServerHost : IAsyncDisposable
         _mdnsAdvertiser?.Dispose();
         _httpServer?.Dispose();
         _onlineUpdatePoller?.Dispose();
+        await _webPanel.DisposeAsync();
         _backupGate.Dispose();
         _shutdown.Dispose();
     }
@@ -697,6 +715,7 @@ public sealed class ServerHost : IAsyncDisposable
     {
         if (HasBackupTodayUtc(BackupOptions.BackupRootPath))
         {
+            LastBackupText = "Done today";
             BackupStatusChanged?.Invoke(this, new BackupReport(BackupState.AlreadyDoneToday, "scheduled", null, null));
             return;
         }
@@ -740,6 +759,7 @@ public sealed class ServerHost : IAsyncDisposable
             Volatile.Write(ref _isBackingUp, 0);
         }
 
+        LastBackupText = DescribeBackup(report) ?? LastBackupText;
         BackupStatusChanged?.Invoke(this, report);
         return report;
     }
@@ -792,6 +812,14 @@ public sealed class ServerHost : IAsyncDisposable
     }
 
     private void ReportStatus(MqttConnectionStatus status) => StatusReported?.Invoke(this, status);
+
+    private static string? DescribeBackup(BackupReport report) => report.State switch
+    {
+        BackupState.Completed => $"OK {DateTime.Now:h:mm tt}",
+        BackupState.Failed => "Failed",
+        BackupState.Running => "Running…",
+        _ => null
+    };
 }
 
 public sealed record CommandAckReport(string StationId, string RequestId, string? Result, string? Detail);

@@ -471,6 +471,13 @@
                         Margin="8,0,0,0"
                         Click="OnCheckUpdatesClicked"
                         Content="Updates" />
+                <Button x:Name="WebPanelButton"
+                        AutomationProperties.AutomationId="WebPanelButton"
+                        Width="130"
+                        Margin="8,0,0,0"
+                        Click="OnOpenWebPanelClicked"
+                        Content="Web panel (beta)"
+                        ToolTip="Opens the new Slotify panel in your browser (this PC only for now)." />
             </WrapPanel>
 
             <StackPanel Grid.Row="1"

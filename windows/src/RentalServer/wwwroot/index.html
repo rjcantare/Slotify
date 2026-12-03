@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="tl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slotify Server</title>
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<svg width="0" height="0" class="defs" aria-hidden="true">
+  <defs>
+    <symbol id="logo" viewBox="0 0 100 100">
+      <g stroke-width="6" stroke-linecap="round"><path d="M22 22 L40 40" stroke="#E0A528"/><path d="M78 78 L60 60" stroke="#E0A528"/><path d="M78 22 L60 40" stroke="currentColor"/><path d="M22 78 L40 60" stroke="currentColor"/></g>
+      <rect x="10" y="10" width="17" height="17" rx="4" fill="#E0A528"/><rect x="73" y="73" width="17" height="17" rx="4" fill="#E0A528"/>
+      <rect x="73" y="10" width="17" height="17" rx="4" fill="currentColor"/><rect x="10" y="73" width="17" height="17" rx="4" fill="currentColor"/>
+      <rect x="33" y="38" width="34" height="30" rx="8" fill="#1A1826" stroke="currentColor" stroke-width="2.5"/>
+      <circle cx="50" cy="38" r="10" fill="#E0A528" stroke="#1A1826" stroke-width="2"/><circle cx="50" cy="38" r="6" fill="none" stroke="#1A1826" stroke-width="1.6"/>
+      <rect x="36" y="44" width="28" height="4" rx="2" fill="#fff"/>
+    </symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0"/></symbol>
+    <symbol id="i-tablet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-pc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 13v8M8 17l4 4 4-4"/><path d="M20 16.6A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 2l20 20M8.5 16.4a5 5 0 0 1 7 0M2 8.8a15 15 0 0 1 4.2-2.6M10.7 5.1A15 15 0 0 1 22 8.8M5 12.9a10 10 0 0 1 5.2-2.7M12 20h.01"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  </defs>
+</svg>
+
+<div class="win">
+  <aside class="side">
+    <div class="brand"><svg class="brand-mark" aria-hidden="true"><use href="#logo"/></svg><div><div class="t" translate="no">Slotify</div><div class="v" id="version">Server</div></div></div>
+    <nav class="nav" aria-label="Main">
+      <a class="on" aria-current="page"><svg aria-hidden="true"><use href="#i-grid"/></svg>Mga Unit</a>
+      <a class="soon"><svg aria-hidden="true"><use href="#i-coin"/></svg>Kita &amp; barya<small>soon</small></a>
+      <a class="soon"><svg aria-hidden="true"><use href="#i-list"/></svg>Transactions<small>soon</small></a>
+      <div class="sec">Settings</div>
+      <a class="soon"><svg aria-hidden="true"><use href="#i-tag"/></svg>Rates<small>soon</small></a>
+      <a class="soon"><svg aria-hidden="true"><use href="#i-power"/></svg>PC &amp; coin slot policy<small>soon</small></a>
+      <a class="soon"><svg aria-hidden="true"><use href="#i-tablet"/></svg>Tablet apps<small>soon</small></a>
+      <div class="sec">Maintenance</div>
+      <a class="soon"><svg aria-hidden="true"><use href="#i-check"/></svg>Check Setup<small>soon</small></a>
+      <a class="soon"><svg aria-hidden="true"><use href="#i-cloud"/></svg>Backup &amp; updates<small>soon</small></a>
+    </nav>
+    <div class="status">
+      <div class="l"><span class="live" id="liveDot"></span><span id="serverState">Kumokonekta…</span></div>
+      <div class="m" id="serverMeta">&nbsp;</div>
+      <button class="theme-btn" id="themeBtn" type="button">☾ Dark mode</button>
+    </div>
+  </aside>
+
+  <main class="main" id="main">
+    <div class="banner" id="banner" role="alert">Nawala ang koneksyon sa Slotify Server. Sinusubukang kumonekta ulit…</div>
+    <div class="top">
+      <div><h1 id="greeting">Mga Unit</h1><div class="sub" id="subline">&nbsp;</div></div>
+      <span class="sp"></span>
+      <span class="pill" id="coinPill"><span class="live"></span><span id="coinText">Coin box</span></span>
+    </div>
+    <div class="content">
+      <div class="kpis">
+        <div class="kpi hero"><div class="l">Kita ngayong araw</div><div class="n num" id="kSales">₱0</div><div class="s" id="kSalesSub">&nbsp;</div></div>
+        <div class="kpi"><div class="ic t-green"><svg aria-hidden="true"><use href="#i-grid"/></svg></div><div class="l">Ginagamit</div><div class="n num" id="kUse">0</div>
+          <div class="meter" aria-hidden="true"><i class="m-use" id="mUse"></i><i class="m-free" id="mFree"></i></div><div class="s" id="kUseSub">&nbsp;</div></div>
+        <div class="kpi"><div class="ic t-amber"><svg aria-hidden="true"><use href="#i-coin"/></svg></div><div class="l">Hulog ngayong araw</div><div class="n num" id="kDrops">0</div><div class="s" id="kDropsSub">&nbsp;</div></div>
+        <div class="kpi"><div class="ic t-orange"><svg aria-hidden="true"><use href="#i-clock"/></svg></div><div class="l">Malapit maubos</div><div class="n num" id="kLow">0</div><div class="s" id="kLowSub">wala pang 5 min</div></div>
+      </div>
+      <div class="dash">
+        <div>
+          <div class="bar">
+            <div class="seg" role="group" aria-label="Filter by state" id="stateFilter">
+              <span role="button" tabindex="0" data-f="all" aria-pressed="true">Lahat <b id="cAll">0</b></span>
+              <span role="button" tabindex="0" data-f="use" aria-pressed="false">Ginagamit <b id="cUse">0</b></span>
+              <span role="button" tabindex="0" data-f="free" aria-pressed="false">Bakante <b id="cFree">0</b></span>
+              <span role="button" tabindex="0" data-f="off" aria-pressed="false">Offline <b id="cOff">0</b></span>
+            </div>
+            <span class="sp"></span>
+            <div class="seg" role="group" aria-label="Filter by device" id="typeFilter">
+              <span role="button" tabindex="0" data-t="all" aria-pressed="true">Lahat</span>
+              <span role="button" tabindex="0" data-t="pc" aria-pressed="false">PC</span>
+              <span role="button" tabindex="0" data-t="tab" aria-pressed="false">Tablet</span>
+            </div>
+          </div>
+          <div class="grid" id="grid" aria-live="polite"></div>
+          <div class="legend">
+            <span><i class="l-use"></i>Ginagamit</span><span><i class="l-low"></i>Malapit maubos</span>
+            <span><i class="l-coin"></i>Naghuhulog ng barya</span><span><i class="l-free"></i>Bakante / offline</span><span><i class="l-tab"></i>Tablet</span>
+          </div>
+        </div>
+        <aside class="sheet" id="sheet" aria-live="polite"></aside>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
