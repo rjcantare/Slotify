@@ -33,6 +33,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using RentalServer.Host;
 using static RentalServer.Host.ServerEnvironment;
 
 namespace RentalServer;
@@ -40,67 +41,38 @@ namespace RentalServer;
 public partial class MainWindow : Window
 {
     private readonly ObservableCollection<StationGridRow> _stations = new();
-    private readonly CancellationTokenSource _shutdown = new();
-    private readonly string _databasePath;
 
-    private readonly StationRepository _stationRepository;
-    private readonly AcceptorRepository _acceptorRepository;
-    private readonly ClaimRepository _claimRepository;
-    private readonly RateRepository _rateRepository;
-    private readonly TabletAppRepository _tabletAppRepository;
-    private readonly TabletAdminRepository _tabletAdminRepository;
-    private readonly PcPolicyRepository _pcPolicyRepository;
-    private readonly AbusePreventionRepository _abusePreventionRepository;
-    private readonly SessionRepository _sessionRepository;
-    private readonly EventLogRepository _eventLogRepository;
-    private readonly PendingCreditsRepository _pendingCreditsRepository;
+    // Step 0 of the UI makeover: the server engine (services, MQTT wiring,
+    // tick, backups, discovery, OTA, update poller) lives in ServerHost. The
+    // window owns it, so closing the window still stops the server as before.
+    // The properties below keep the old field names so the UI code reads the
+    // same; they just forward to the host.
+    private readonly ServerHost _host = new();
 
-    private readonly StationRegistry _stationRegistry;
-    private readonly AcceptorRegistry _acceptorRegistry;
-    private readonly TabletAppInventoryRegistry _tabletAppInventoryRegistry;
+    private string _databasePath => _host.DatabasePath;
+    private StationRepository _stationRepository => _host.Stations;
+    private AcceptorRepository _acceptorRepository => _host.Acceptors;
+    private ClaimRepository _claimRepository => _host.ClaimRepository;
+    private RateRepository _rateRepository => _host.RateRepository;
+    private TabletAdminRepository _tabletAdminRepository => _host.TabletAdminRepository;
+    private PcPolicyRepository _pcPolicyRepository => _host.PcPolicyRepository;
+    private AbusePreventionRepository _abusePreventionRepository => _host.AbusePreventionRepository;
+    private EventLogRepository _eventLogRepository => _host.EventLog;
+    private PendingCreditsRepository _pendingCreditsRepository => _host.PendingCredits;
+    private StationRegistry _stationRegistry => _host.StationRegistry;
+    private TabletAppInventoryRegistry _tabletAppInventoryRegistry => _host.TabletAppInventory;
+    private RentalServerMqttService _mqtt => _host.Mqtt;
+    private SessionService _sessionService => _host.Sessions;
+    private AbusePreventionService _abusePrevention => _host.AbusePrevention;
+    private ClaimService _claimService => _host.Claims;
+    private AdminTimeService _adminTimeService => _host.AdminTime;
+    private AdminCommandService _adminCommandService => _host.AdminCommands;
+    private RateService _rateService => _host.Rates;
+    private TabletAppConfigService _tabletAppConfigService => _host.TabletAppConfig;
+    private TabletAdminConfigService _tabletAdminConfigService => _host.TabletAdminConfig;
+    private ServerBackupOptions _backupOptions => _host.BackupOptions;
+    private ServerMqttConfig _mqttConfig => _host.MqttConfig;
 
-    private readonly RentalServerMqttService _mqtt;
-    private readonly SessionService _sessionService;
-    private readonly AbusePreventionService _abusePrevention;
-    private readonly ClaimService _claimService;
-    private readonly PulseService _pulseService;
-    private readonly AdminTimeService _adminTimeService;
-    private readonly AdminCommandService _adminCommandService;
-    // requestId -> operator-facing label ("Restart Client" etc.) for the most
-    // recent admin commands, so an inbound ack can name what it is confirming.
-    // Touched only on the UI thread (dispatch continuation + Dispatcher.Invoke
-    // in the ack handler), so no lock is needed.
-    private readonly Dictionary<string, string> _pendingCommandLabels = new();
-    private readonly RateService _rateService;
-    private readonly TabletAppConfigService _tabletAppConfigService;
-    private readonly TabletAdminConfigService _tabletAdminConfigService;
-    private readonly PcPolicyConfigService _pcPolicyConfigService;
-    private readonly PcIdleShutdownTracker _pcIdleShutdownTracker;
-    private readonly ServerBackupService _backupService = new();
-    private readonly ServerBackupOptions _backupOptions;
-    private readonly SemaphoreSlim _backupGate = new(1, 1);
-
-    private readonly ServerMqttConfig _mqttConfig;
-    private UdpDiscoveryBroadcaster? _udpBroadcaster;
-    private MdnsDiscoveryAdvertiser? _mdnsAdvertiser;
-
-    // S46 follow-up: candidate-adapter list + chosen advertise IP, surfaced via
-    // the existing VerboseStatusIcon tooltip (see ApplyStatus) so an operator on
-    // a multi-homed server can see which NIC got picked without a Debug build.
-    private string? _discoveryDiagnosticsText;
-
-    // "Check setup" reads these to report on discovery.
-    private string? _advertisedIp;
-    private bool _advertiseHostOverridden;
-    private bool _mdnsRunning;
-
-    private HttpFileServer? _httpServer;
-    private OnlineUpdatePoller? _onlineUpdatePoller;
-
-    private readonly PeriodicTimer _tickTimer = new(TimeSpan.FromSeconds(1));
-    private readonly PeriodicTimer _backupTimer = new(TimeSpan.FromHours(1));
-    private Task? _tickLoop;
-    private Task? _backupLoop;
     private IReadOnlyList<AcceptorRecord> _acceptors = Array.Empty<AcceptorRecord>();
     private string _acceptorGridStateText = "NO ACCEPTOR";
     private string? _activeLedClaimId;
@@ -112,8 +84,6 @@ public partial class MainWindow : Window
     private bool _isEditingTabletAdmin;
     private bool _isEditingPcPolicy;
     private bool _isReleasingAcceptor;
-    private bool _isBackingUp;
-    private PcPolicyConfig _pcPolicyConfig = PcPolicyConfig.Default;
     private Point? _stationDragStartPoint;
     private StationGridRow? _stationDragSource;
 
@@ -121,353 +91,45 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
-        _databasePath = RentalDatabase.GetDefaultDatabasePath();
-        _backupOptions = CreateBackupOptions(_databasePath, reason: "scheduled");
-        _stationRepository = new StationRepository(_databasePath);
-        _acceptorRepository = new AcceptorRepository(_databasePath);
-        _claimRepository = new ClaimRepository(_databasePath);
-        _rateRepository = new RateRepository(_databasePath);
-        _tabletAppRepository = new TabletAppRepository(_databasePath);
-        _tabletAdminRepository = new TabletAdminRepository(_databasePath);
-        _pcPolicyRepository = new PcPolicyRepository(_databasePath);
-        _abusePreventionRepository = new AbusePreventionRepository(_databasePath);
-        _sessionRepository = new SessionRepository(_databasePath);
-        _eventLogRepository = new EventLogRepository(_databasePath);
-        _pendingCreditsRepository = new PendingCreditsRepository(_databasePath);
-
-        _stationRegistry = new StationRegistry(_stationRepository);
-        _acceptorRegistry = new AcceptorRegistry(_acceptorRepository);
-        _tabletAppInventoryRegistry = new TabletAppInventoryRegistry();
-
-        _mqttConfig = LoadServerMqttConfig();
-        _mqtt = new RentalServerMqttService(_mqttConfig);
-        _sessionService = new SessionService(
-            _sessionRepository,
-            _mqtt,
-            _mqtt,
-            new SystemMonotonicClock(),
-            _eventLogRepository,
-            // S26: optional pending_credits collaborator. SessionService inserts a
-            // row on each credit publish; the credit/ack handler below deletes it
-            // on receipt; the 1 Hz TickAsync sweep republishes anything that has
-            // been outstanding longer than the protocol's 5 s ACK window.
-            _pendingCreditsRepository);
-        _adminTimeService = new AdminTimeService(_stationRepository, _sessionService, _eventLogRepository);
-        _adminCommandService = new AdminCommandService(_stationRepository, _mqtt, _eventLogRepository);
-        // S21a: RateService owns the admin-edit + retained-publish workflow.
-        _rateService = new RateService(_rateRepository, _mqtt, _eventLogRepository);
-        _tabletAppConfigService = new TabletAppConfigService(
-            _tabletAppRepository,
-            _mqtt,
-            _eventLogRepository);
-        _tabletAdminConfigService = new TabletAdminConfigService(
-            _tabletAdminRepository,
-            _mqtt,
-            _eventLogRepository);
-        _pcPolicyConfigService = new PcPolicyConfigService(
-            _pcPolicyRepository,
-            _mqtt,
-            _eventLogRepository);
-        _pcIdleShutdownTracker = new PcIdleShutdownTracker(new SystemMonotonicClock());
-
-        _abusePrevention = new AbusePreventionService();
-
-        _claimService = new ClaimService(
-            _claimRepository,
-            _acceptorRepository,
-            _mqtt,
-            _mqtt,
-            resolveRateModeAsync: (stationId, _) =>
-                Task.FromResult(_sessionService.GetLiveRemainingSeconds(stationId) is > 0
-                    ? ClaimRateMode.AddTime
-                    : ClaimRateMode.InsertCoin),
-            applyResolvedCreditAsync: async (claim, seconds, ct) =>
-            {
-                var station = await _stationRepository.GetAsync(claim.StationId, ct);
-                if (station is null)
-                {
-                    throw new InvalidOperationException($"Station '{claim.StationId}' is not registered.");
-                }
-
-                await _sessionService.StartSessionAsync(claim.StationId, station.DeviceType, ct);
-                await _sessionService.ApplyDeferredCreditAsync(
-                    claim.StationId,
-                    seconds,
-                    cancellationToken: ct);
-            },
-            eventLogger: _eventLogRepository,
-            abusePrevention: _abusePrevention);
-
-        _pulseService = new PulseService(
-            _acceptorRepository,
-            _claimRepository,
-            _stationRepository,
-            _rateRepository,
-            _sessionService,
-            _claimService,
-            _mqtt,
-            _eventLogRepository);
-
-        // Inbound routing — host wires the MQTT service's delegate properties to the
-        // right handlers. Each delegate is invoked at most once per inbound message.
-        _mqtt.OnStationStatus = HandleStationStatusAsync;
-        _mqtt.OnAcceptorStatus = (topic, payload, ct) =>
-            _acceptorRegistry.HandleStatusMessageAsync(topic, payload, ct);
-        _mqtt.OnClaimRequest = (topic, payload, ct) =>
-            _claimService.HandleClaimRequestAsync(topic, payload, ct);
-        _mqtt.OnClaimEnd = (topic, payload, ct) =>
-            _claimService.HandleClaimEndAsync(topic, payload, ct);
-        _mqtt.OnSessionClear = HandleSessionClearAsync;
-        _mqtt.OnPulse = (topic, payload, ct) =>
-            _pulseService.HandlePulseAsync(topic, payload, ct);
-        _mqtt.OnCreditAck = HandleCreditAckAsync;
-        _mqtt.OnCommandAck = HandleCommandAckAsync;
-        _mqtt.OnStationAppInventory = (topic, payload, ct) =>
-            _tabletAppInventoryRegistry.HandleInventoryMessageAsync(topic, payload, ct);
-
         StationGrid.ItemsSource = _stations;
         DatabasePathText.Text = $"Database: {_databasePath}";
         BackupStatusText.Text = $"Backup: folder {RentalDatabase.GetDefaultBackupRootPath()}";
 
+        // Subscribe before the host starts: StationRegistry.InitializeAsync
+        // raises the first StationsChanged snapshot during StartAsync.
         _stationRegistry.StationsChanged += OnStationsChanged;
-        _acceptorRegistry.AcceptorsChanged += OnAcceptorsChanged;
+        _host.AcceptorRegistry.AcceptorsChanged += OnAcceptorsChanged;
         _mqtt.StatusChanged += OnMqttStatusChanged;
         _sessionService.SessionChanged += OnSessionChanged;
         _claimService.ClaimGranted += OnClaimGranted;
         _claimService.ClaimResolved += OnClaimResolved;
-    }
 
-    private async Task HandleStationStatusAsync(
-        string topic,
-        string payload,
-        CancellationToken cancellationToken)
-    {
-        await _stationRegistry.HandleStatusMessageAsync(topic, payload, cancellationToken);
-
-        // Fail-safe lock: when a station comes online with no session yet, create
-        // a locked (0-time) session so a freshly-imaged PC is locked by default
-        // rather than usable for free. StartSessionAsync adopts any existing active
-        // session (in memory or DB), so a station that already has time is untouched.
-        try
-        {
-            if (!MqttTopics.TryGetStationIdFromStatusTopic(topic, out var stationId))
-            {
-                return;
-            }
-
-            var status = JsonSerializer.Deserialize<StationStatusMessage>(
-                payload,
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-
-            if (status is { Online: true } && status.DeviceType is "pc" or "phn" or "tab")
-            {
-                await _sessionService.StartSessionAsync(stationId, status.DeviceType!, cancellationToken);
-            }
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[autolock] ensure-locked-session failed: {ex.Message}");
-        }
-    }
-
-    private async Task HandleSessionClearAsync(
-        string topic,
-        string payload,
-        CancellationToken cancellationToken)
-    {
-        if (!MqttTopics.TryGetStationIdFromSessionClearTopic(topic, out var stationId))
-        {
-            return;
-        }
-
-        var message = JsonSerializer.Deserialize<SessionClearRequestMessage>(
-            payload,
-            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-
-        if (message is null ||
-            !string.Equals(message.StationId, stationId, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        var station = await _stationRepository.GetAsync(stationId, cancellationToken);
-        if (station is null)
-        {
-            return;
-        }
-
-        await _sessionService.ClearSessionAsync(
-            stationId,
-            station.DeviceType,
-            cancellationToken);
-    }
-
-    private async Task HandleCreditAckAsync(
-        string topic,
-        string payload,
-        CancellationToken cancellationToken)
-    {
-        if (!MqttTopics.TryGetStationIdFromCreditAckTopic(topic, out var stationId))
-        {
-            return;
-        }
-
-        CreditAckMessage? message;
-        try
-        {
-            message = JsonSerializer.Deserialize<CreditAckMessage>(
-                payload,
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-        }
-        catch (JsonException)
-        {
-            // Malformed ACK from a buggy station — drop silently; the retry sweep
-            // will keep republishing the pending row until a parseable ACK arrives.
-            return;
-        }
-
-        if (message is null ||
-            !string.Equals(message.StationId, stationId, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        // DeleteAsync returns 0 when the seqno was already cleared (duplicate
-        // ACK after a successful first delivery) — that's expected per protocol
-        // §7 ("Station ACKs even on duplicate") and is not an error.
-        await _pendingCreditsRepository.DeleteAsync(stationId, message.SeqNo, cancellationToken);
+        _host.StatusReported += (_, status) => Dispatcher.Invoke(() => ApplyStatus(status));
+        _host.Ticked += (_, _) => Dispatcher.Invoke(RefreshStationTimeRemaining);
+        _host.AutoIdleShutdownSent += (_, sent) => Dispatcher.Invoke(() =>
+            SetAddTimeStatus($"Auto Idle Shutdown: sent to {string.Join(", ", sent)}.", isError: false));
+        _host.CommandAcknowledged += (_, ack) => Dispatcher.Invoke(() => ShowCommandAck(ack));
+        _host.BackupStatusChanged += (_, report) => Dispatcher.Invoke(() => ShowBackupStatus(report));
+        _host.DiscoveryStarted += (_, _) => Dispatcher.Invoke(() =>
+            // Refresh the tooltip so the discovery lines show now, not at the
+            // next reconnect.
+            ApplyStatus(new MqttConnectionStatus(
+                _mqtt.IsConnected,
+                _mqtt.IsConnected ? "Server online" : "Server offline")));
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         VersionText.Text = "v" + GetRunningVersionDisplay();
-        try
-        {
-            await _stationRegistry.InitializeAsync(_shutdown.Token);
-            await _acceptorRegistry.InitializeAsync(_shutdown.Token);
-            await _sessionService.InitializeAsync(_shutdown.Token);
-            await _claimService.InitializeAsync(_shutdown.Token);
-            await _rateRepository.InitializeAsync(_shutdown.Token);
-            await _rateRepository.EnsureSeededAsync(
-                FormatUtc(DateTimeOffset.UtcNow),
-                _shutdown.Token);
-            await _tabletAppRepository.InitializeAsync(_shutdown.Token);
-            await _tabletAppRepository.EnsureSeededAsync(
-                FormatUtc(DateTimeOffset.UtcNow),
-                _shutdown.Token);
-            await _tabletAdminRepository.InitializeAsync(_shutdown.Token);
-            await _tabletAdminRepository.EnsureSeededAsync(
-                FormatUtc(DateTimeOffset.UtcNow),
-                _shutdown.Token);
-            await _pcPolicyRepository.InitializeAsync(_shutdown.Token);
-            await _pcPolicyRepository.EnsureSeededAsync(
-                FormatUtc(DateTimeOffset.UtcNow),
-                _shutdown.Token);
-            _pcPolicyConfig = await _pcPolicyRepository.GetCurrentConfigAsync(_shutdown.Token)
-                              ?? PcPolicyConfig.Default;
-            await _abusePreventionRepository.InitializeAsync(_shutdown.Token);
-            await _abusePreventionRepository.EnsureSeededAsync(
-                FormatUtc(DateTimeOffset.UtcNow),
-                _shutdown.Token);
-            _abusePrevention.UpdateConfig(
-                await _abusePreventionRepository.GetCurrentConfigAsync(_shutdown.Token)
-                ?? AbusePreventionService.DefaultConfig);
-            // S22: event_log must exist before any service tries to append. Indexed
-            // by ts, event_type, and station_id for filterable reports.
-            await _eventLogRepository.InitializeAsync(_shutdown.Token);
-            // S26: pending_credits queue must exist before SessionService starts
-            // publishing — InsertAsync on a missing table would fail and abort
-            // the credit pipeline. FK on station_id means the table depends on
-            // stations existing first, which is fine because StationRegistry
-            // initialized above creates the stations table.
-            await _pendingCreditsRepository.InitializeAsync(_shutdown.Token);
-
-            // Preload SessionService's in-memory cache from the SQLite sessions
-            // table so the new Time Remaining column on the station grid shows
-            // real values immediately after server start, instead of "—" until
-            // each station happens to be touched by a claim/admin action.
-            var allStations = await _stationRepository.GetAllAsync(_shutdown.Token);
-            var deviceTypeByStation = allStations.ToDictionary(
-                s => s.StationId,
-                s => s.DeviceType,
-                StringComparer.Ordinal);
-            await _sessionService.PreloadActiveSessionsAsync(deviceTypeByStation, _shutdown.Token);
-        }
-        catch (Exception ex)
-        {
-            ApplyStatus(new MqttConnectionStatus(false, "Startup initialization failed.", ex.Message));
-            return;
-        }
-
-        _tickLoop = Task.Run(() => TickLoopAsync(_shutdown.Token));
-        _backupLoop = Task.Run(() => BackupLoopAsync(_shutdown.Token));
-        await ConnectAsync();
-
-        // Publish retained config after the broker is up so fresh clients see
-        // rates and tablet app whitelist immediately on subscribe.
-        try
-        {
-            await _rateService.PublishCurrentAsync(_shutdown.Token);
-            await _tabletAppConfigService.PublishCurrentAsync(_shutdown.Token);
-            await _tabletAdminConfigService.PublishCurrentAsync(_shutdown.Token);
-            await _pcPolicyConfigService.PublishCurrentAsync(_shutdown.Token);
-            await PublishAbusePreventionConfigAsync(_shutdown.Token);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception ex)
-        {
-            ApplyStatus(new MqttConnectionStatus(_mqtt.IsConnected, "Initial config publish failed.", ex.Message));
-        }
-
-        // S46: LAN discovery — broadcast broker endpoint so clients with
-        // broker.host="auto" can find the server without a hardcoded IP.
-        StartDiscoveryBroadcaster();
-
-        // S50a: start the embedded HTTP file server so clients can download
-        // updated EXEs/APKs. Serves from %ProgramData%\RentalSystem\updates\.
-        // On Windows, HttpListener requires a URL ACL reservation for the LAN
-        // IP. If not registered, the server falls back gracefully and updates
-        // can still be downloaded through the broker (MQTT is not affected).
-        var updatesDir = Path.Combine(
-            Path.GetDirectoryName(_databasePath) ?? AppContext.BaseDirectory,
-            "updates");
-        try
-        {
-            _httpServer = new HttpFileServer(8081, updatesDir);
-            _httpServer.Start();
-            Debug.WriteLine($"[update] HTTP file server started at {_httpServer.BaseUrl}");
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[update] HTTP file server failed to start: {ex.Message}");
-            Debug.WriteLine($"[update] Run: netsh http add urlacl url=http://{GetLanIpAddress()}:8081/ user=Everyone");
-        }
-
-        // Online updates: bridge GitHub update.json -> local broker, so a release
-        // can be published from anywhere (scripts/publish-online.ps1 + gh) without
-        // touching the shop's IP. The broker is local to the server, so an
-        // "auto"/blank configured host means 127.0.0.1.
-        try
-        {
-            var updateBrokerHost = string.IsNullOrWhiteSpace(_mqttConfig.Host) ||
-                                   _mqttConfig.Host.Equals("auto", StringComparison.OrdinalIgnoreCase)
-                ? "127.0.0.1"
-                : _mqttConfig.Host;
-            _onlineUpdatePoller = new OnlineUpdatePoller(updateBrokerHost, _mqttConfig.Port,
-                m => Debug.WriteLine(m));
-            _onlineUpdatePoller.Start();
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[online-update] poller failed to start: {ex.Message}");
-        }
+        // Init, loops, broker, retained config, discovery, OTA file server and
+        // update poller, in the same order as before. A startup failure is
+        // reported through StatusReported and nothing else starts.
+        await _host.StartAsync();
     }
 
     private async void OnRetryClicked(object sender, RoutedEventArgs e)
     {
-        await ConnectAsync();
+        await _host.ConnectAsync();
     }
 
     // S22: opens the audit-log explorer. Read-only against the shared
@@ -516,32 +178,8 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task<RentalServer.Core.SetupCheck.SetupSnapshot> GatherSetupSnapshotAsync()
-    {
-        var stations = await _stationRepository.GetAllAsync(_shutdown.Token);
-        var acceptors = await _acceptorRepository.GetAllAsync(_shutdown.Token);
-        bool? defaultPassword;
-        try
-        {
-            defaultPassword = await _tabletAdminRepository.IsDefaultPasswordAsync(_shutdown.Token);
-        }
-        catch
-        {
-            defaultPassword = null;
-        }
-
-        return await Task.Run(() => SetupProbe.Gather(new SetupProbe.ServerState(
-            ServerVersion: GetRunningVersionDisplay(),
-            MqttPort: _mqttConfig.Port,
-            ServerConnectedToBroker: _mqtt.IsConnected,
-            AdvertisedIp: _advertisedIp,
-            AdvertiseHostOverridden: _advertiseHostOverridden,
-            UdpDiscoveryRunning: _udpBroadcaster is not null,
-            MdnsRunning: _mdnsRunning,
-            Stations: stations,
-            Acceptors: acceptors,
-            DefaultAdminPassword: defaultPassword)));
-    }
+    private Task<RentalServer.Core.SetupCheck.SetupSnapshot> GatherSetupSnapshotAsync() =>
+        _host.GatherSetupSnapshotAsync();
 
     private void OnHealthClicked(object sender, RoutedEventArgs e)
     {
@@ -631,7 +269,7 @@ public partial class MainWindow : Window
     // On Save, RateService persists a new version + publishes the retained sheet.
     private async void OnEditRatesClicked(object sender, RoutedEventArgs e)
     {
-        if (_shutdown.IsCancellationRequested || _isEditingRates)
+        if (_host.IsShuttingDown || _isEditingRates)
         {
             return;
         }
@@ -642,7 +280,7 @@ public partial class MainWindow : Window
             RateSheet? current;
             try
             {
-                current = await _rateService.GetCurrentRateSheetAsync(_shutdown.Token);
+                current = await _rateService.GetCurrentRateSheetAsync(_host.ShutdownToken);
             }
             catch (OperationCanceledException)
             {
@@ -679,7 +317,7 @@ public partial class MainWindow : Window
 
             try
             {
-                var newVersion = await _rateService.UpdateRateSheetAsync(dialog.EditedRateSheet, _shutdown.Token);
+                var newVersion = await _rateService.UpdateRateSheetAsync(dialog.EditedRateSheet, _host.ShutdownToken);
                 MessageBox.Show(
                     this,
                     $"Rate version {newVersion} published.",
@@ -708,7 +346,7 @@ public partial class MainWindow : Window
 
     private async void OnTabletAppsClicked(object sender, RoutedEventArgs e)
     {
-        if (_shutdown.IsCancellationRequested || _isEditingTabletApps)
+        if (_host.IsShuttingDown || _isEditingTabletApps)
         {
             return;
         }
@@ -719,7 +357,7 @@ public partial class MainWindow : Window
             TabletAppConfig? current;
             try
             {
-                current = await _tabletAppConfigService.GetCurrentConfigAsync(_shutdown.Token);
+                current = await _tabletAppConfigService.GetCurrentConfigAsync(_host.ShutdownToken);
             }
             catch (OperationCanceledException)
             {
@@ -756,7 +394,7 @@ public partial class MainWindow : Window
 
             try
             {
-                var version = await _tabletAppConfigService.UpdateConfigAsync(dialog.EditedConfig, _shutdown.Token);
+                var version = await _tabletAppConfigService.UpdateConfigAsync(dialog.EditedConfig, _host.ShutdownToken);
                 MessageBox.Show(
                     this,
                     $"Tablet app config version {version} published.",
@@ -785,7 +423,7 @@ public partial class MainWindow : Window
 
     private async void OnTabletAdminClicked(object sender, RoutedEventArgs e)
     {
-        if (_shutdown.IsCancellationRequested || _isEditingTabletAdmin)
+        if (_host.IsShuttingDown || _isEditingTabletAdmin)
         {
             return;
         }
@@ -804,7 +442,7 @@ public partial class MainWindow : Window
             {
                 var version = await _tabletAdminConfigService.UpdatePasswordAsync(
                     dialog.Password,
-                    _shutdown.Token);
+                    _host.ShutdownToken);
                 MessageBox.Show(
                     this,
                     $"Tablet admin password version {version} published.",
@@ -833,7 +471,7 @@ public partial class MainWindow : Window
 
     private async void OnPcPolicyClicked(object sender, RoutedEventArgs e)
     {
-        if (_shutdown.IsCancellationRequested || _isEditingPcPolicy)
+        if (_host.IsShuttingDown || _isEditingPcPolicy)
         {
             return;
         }
@@ -841,9 +479,9 @@ public partial class MainWindow : Window
         _isEditingPcPolicy = true;
         try
         {
-            var currentPcPolicy = await _pcPolicyRepository.GetCurrentConfigAsync(_shutdown.Token)
+            var currentPcPolicy = await _pcPolicyRepository.GetCurrentConfigAsync(_host.ShutdownToken)
                                   ?? PcPolicyConfig.Default;
-            var currentAbusePolicy = await _abusePreventionRepository.GetCurrentConfigAsync(_shutdown.Token)
+            var currentAbusePolicy = await _abusePreventionRepository.GetCurrentConfigAsync(_host.ShutdownToken)
                                      ?? _abusePrevention.CurrentConfig;
             var dialog = new PcPolicyWindow(currentPcPolicy, currentAbusePolicy) { Owner = this };
             var saved = dialog.ShowDialog() == true;
@@ -856,18 +494,10 @@ public partial class MainWindow : Window
 
             try
             {
-                var (version, config) = await _pcPolicyConfigService.UpdateConfigAsync(
+                var (version, config, abuseVersion) = await _host.UpdatePoliciesAsync(
                     dialog.EditedPcPolicyConfig,
-                    _shutdown.Token);
-                var abusePublishedAt = FormatUtc(DateTimeOffset.UtcNow);
-                var abuseVersion = await _abusePreventionRepository.PublishNewVersionAsync(
                     dialog.EditedAbuseConfig,
-                    abusePublishedAt,
-                    _shutdown.Token);
-
-                _pcPolicyConfig = config;
-                _abusePrevention.UpdateConfig(dialog.EditedAbuseConfig);
-                await PublishAbusePreventionConfigAsync(_shutdown.Token);
+                    _host.ShutdownToken);
 
                 SetAddTimeStatus(
                     $"PC & Coin Slot Policy saved. PC v{version}; Abuse v{abuseVersion}. " +
@@ -896,7 +526,7 @@ public partial class MainWindow : Window
 
     private async void OnAddTimeClicked(object sender, RoutedEventArgs e)
     {
-        if (_shutdown.IsCancellationRequested || _isAddingTime)
+        if (_host.IsShuttingDown || _isAddingTime)
         {
             return;
         }
@@ -922,7 +552,7 @@ public partial class MainWindow : Window
     // the textbox instead of a hardcoded preset.
     private async void OnRemoveTimeClicked(object sender, RoutedEventArgs e)
     {
-        if (_shutdown.IsCancellationRequested || _isAddingTime)
+        if (_host.IsShuttingDown || _isAddingTime)
         {
             return;
         }
@@ -965,7 +595,7 @@ public partial class MainWindow : Window
 
     private async Task QuickRemoveTimeAsync(int secondsToRemove)
     {
-        if (_shutdown.IsCancellationRequested || _isAddingTime)
+        if (_host.IsShuttingDown || _isAddingTime)
         {
             return;
         }
@@ -1010,7 +640,7 @@ public partial class MainWindow : Window
             var result = await _adminTimeService.RemoveTimeAsync(
                 selected.StationId,
                 secondsToRemove,
-                _shutdown.Token);
+                _host.ShutdownToken);
 
             switch (result.Status)
             {
@@ -1063,7 +693,7 @@ public partial class MainWindow : Window
 
     private async Task QuickAddTimeAsync(int secondsToAdd)
     {
-        if (_shutdown.IsCancellationRequested || _isAddingTime)
+        if (_host.IsShuttingDown || _isAddingTime)
         {
             return;
         }
@@ -1079,7 +709,7 @@ public partial class MainWindow : Window
 
     private async Task QuickAddTimeBatchAsync(int secondsToAdd)
     {
-        if (_shutdown.IsCancellationRequested || _isAddingTime)
+        if (_host.IsShuttingDown || _isAddingTime)
         {
             return;
         }
@@ -1095,7 +725,7 @@ public partial class MainWindow : Window
 
     private async Task QuickRemoveTimeBatchAsync(int secondsToRemove)
     {
-        if (_shutdown.IsCancellationRequested || _isAddingTime)
+        if (_host.IsShuttingDown || _isAddingTime)
         {
             return;
         }
@@ -1142,7 +772,7 @@ public partial class MainWindow : Window
                 var result = await _adminTimeService.RemoveTimeAsync(
                     target.StationId,
                     secondsToRemove,
-                    _shutdown.Token);
+                    _host.ShutdownToken);
 
                 switch (result.Status)
                 {
@@ -1200,7 +830,7 @@ public partial class MainWindow : Window
     /// </summary>
     private async void OnClearTimeClicked(object sender, RoutedEventArgs e)
     {
-        if (_shutdown.IsCancellationRequested || _isAddingTime)
+        if (_host.IsShuttingDown || _isAddingTime)
         {
             return;
         }
@@ -1247,7 +877,7 @@ public partial class MainWindow : Window
                 var session = await _sessionService.ClearSessionAsync(
                     target.StationId,
                     target.DeviceType,
-                    _shutdown.Token);
+                    _host.ShutdownToken);
 
                 if (session is null)
                 {
@@ -1279,7 +909,7 @@ public partial class MainWindow : Window
 
     private async void OnTransferTimeClicked(object sender, RoutedEventArgs e)
     {
-        if (_shutdown.IsCancellationRequested || _isAddingTime)
+        if (_host.IsShuttingDown || _isAddingTime)
         {
             return;
         }
@@ -1393,7 +1023,7 @@ public partial class MainWindow : Window
 
     private async void OnReleaseAcceptorClicked(object sender, RoutedEventArgs e)
     {
-        if (_shutdown.IsCancellationRequested || _isReleasingAcceptor)
+        if (_host.IsShuttingDown || _isReleasingAcceptor)
         {
             return;
         }
@@ -1412,7 +1042,7 @@ public partial class MainWindow : Window
         {
             var pending = await _claimService.GetPendingForAcceptorAsync(
                 acceptor.AcceptorId,
-                _shutdown.Token);
+                _host.ShutdownToken);
             var claimId = pending?.ClaimId ?? "manual-off";
 
             await _mqtt.PublishLedAsync(
@@ -1422,8 +1052,9 @@ public partial class MainWindow : Window
                     State = "off",
                     ClaimId = claimId
                 },
-                _shutdown.Token);
+                _host.ShutdownToken);
 
+            _host.ForgetActiveClaimForAcceptor(acceptor.AcceptorId);
             if (string.Equals(_activeLedAcceptorId, acceptor.AcceptorId, StringComparison.Ordinal))
             {
                 _activeLedClaimId = null;
@@ -1568,14 +1199,14 @@ public partial class MainWindow : Window
                 var result = await _adminCommandService.ShutdownPcAsync(
                     target.StationId,
                     "operator shutdown idle pcs",
-                    _shutdown.Token);
+                    _host.ShutdownToken);
 
                 if (result.Status == AdminCommandStatus.Published)
                 {
                     sent.Add(target.StationId);
                     if (result.RequestId is not null)
                     {
-                        _pendingCommandLabels[result.RequestId] = "Shut Down Idle PCs";
+                        _host.TrackCommand(result.RequestId, "Shut Down Idle PCs");
                     }
                 }
                 else
@@ -1637,10 +1268,10 @@ public partial class MainWindow : Window
             var removed = 0;
             foreach (var target in targets)
             {
-                removed += await _stationRepository.HideOfflineAsync(target.StationId, _shutdown.Token);
+                removed += await _stationRepository.HideOfflineAsync(target.StationId, _host.ShutdownToken);
             }
 
-            await _stationRegistry.RefreshAsync(_shutdown.Token);
+            await _stationRegistry.RefreshAsync(_host.ShutdownToken);
 
             SetAddTimeStatus(
                 removed == 0
@@ -1667,13 +1298,13 @@ public partial class MainWindow : Window
     {
         try
         {
-            var result = await invoke(_shutdown.Token);
+            var result = await invoke(_host.ShutdownToken);
             switch (result.Status)
             {
                 case AdminCommandStatus.Published:
                     if (result.RequestId is not null)
                     {
-                        _pendingCommandLabels[result.RequestId] = label;
+                        _host.TrackCommand(result.RequestId, label);
                     }
                     SetAddTimeStatus(
                         $"{label}: sent to {result.StationId} (request {result.RequestId}) — awaiting acknowledgement…",
@@ -1706,59 +1337,25 @@ public partial class MainWindow : Window
     // confirms the station actually received the command, rather than leaving
     // it at "sent". For reboot/shutdown the client acks before it tears down,
     // so this typically lands a moment before the station drops offline.
-    private Task HandleCommandAckAsync(string topic, string payload, CancellationToken cancellationToken)
+    // The host parses the ack and looks up the label; this only shows it.
+    private void ShowCommandAck(CommandAckReport ack)
     {
-        if (!MqttTopics.TryGetStationIdFromCommandAckTopic(topic, out var stationId))
+        switch (ack.Result)
         {
-            return Task.CompletedTask;
+            case "rejected":
+                var why = string.IsNullOrWhiteSpace(ack.Detail) ? "no reason given" : ack.Detail;
+                SetAddTimeStatus($"{ack.Label}: {ack.StationId} rejected the command — {why}.", isError: true);
+                break;
+
+            case "acknowledged":
+            case "completed":
+                SetAddTimeStatus($"{ack.Label}: {ack.StationId} acknowledged the command.", isError: false);
+                break;
+
+            default:
+                SetAddTimeStatus($"{ack.Label}: {ack.StationId} responded ({ack.Result}).", isError: false);
+                break;
         }
-
-        AdminCommandAckMessage? message;
-        try
-        {
-            message = JsonSerializer.Deserialize<AdminCommandAckMessage>(
-                payload,
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-        }
-        catch (JsonException)
-        {
-            return Task.CompletedTask;
-        }
-
-        if (message is null || string.IsNullOrWhiteSpace(message.RequestId))
-        {
-            return Task.CompletedTask;
-        }
-
-        Dispatcher.Invoke(() =>
-        {
-            // Prefer the label captured at dispatch; fall back to a generic
-            // prefix for acks whose request we no longer remember (e.g. after
-            // a server restart).
-            var label = _pendingCommandLabels.TryGetValue(message.RequestId, out var known)
-                ? known
-                : "Command";
-            _pendingCommandLabels.Remove(message.RequestId);
-
-            switch (message.Result)
-            {
-                case "rejected":
-                    var why = string.IsNullOrWhiteSpace(message.Detail) ? "no reason given" : message.Detail;
-                    SetAddTimeStatus($"{label}: {stationId} rejected the command — {why}.", isError: true);
-                    break;
-
-                case "acknowledged":
-                case "completed":
-                    SetAddTimeStatus($"{label}: {stationId} acknowledged the command.", isError: false);
-                    break;
-
-                default:
-                    SetAddTimeStatus($"{label}: {stationId} responded ({message.Result}).", isError: false);
-                    break;
-            }
-        });
-
-        return Task.CompletedTask;
     }
 
     private StationGridRow? SelectedOnlineStationOrFail()
@@ -1922,13 +1519,13 @@ public partial class MainWindow : Window
         {
             foreach (var target in targets)
             {
-                var result = await invoke(target.StationId, _shutdown.Token);
+                var result = await invoke(target.StationId, _host.ShutdownToken);
                 if (result.Status == AdminCommandStatus.Published)
                 {
                     sent.Add(target.StationId);
                     if (result.RequestId is not null)
                     {
-                        _pendingCommandLabels[result.RequestId] = label;
+                        _host.TrackCommand(result.RequestId, label);
                     }
                 }
                 else
@@ -1967,7 +1564,7 @@ public partial class MainWindow : Window
             var result = await _adminTimeService.AddTimeAsync(
                 selected.StationId,
                 secondsToAdd,
-                _shutdown.Token);
+                _host.ShutdownToken);
 
             switch (result.Status)
             {
@@ -2016,7 +1613,7 @@ public partial class MainWindow : Window
                 var result = await _adminTimeService.AddTimeAsync(
                     target.StationId,
                     secondsToAdd,
-                    _shutdown.Token);
+                    _host.ShutdownToken);
 
                 switch (result.Status)
                 {
@@ -2054,150 +1651,46 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task ConnectAsync()
-    {
-        try
-        {
-            await _mqtt.ConnectAsync(_shutdown.Token);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception ex)
-        {
-            ApplyStatus(new MqttConnectionStatus(false, "Could not connect to local broker.", ex.Message));
-        }
-    }
-
-    private async Task PublishAbusePreventionConfigAsync(CancellationToken cancellationToken = default)
-    {
-        var config = _abusePrevention.CurrentConfig;
-        var updatedAt = await _abusePreventionRepository.GetCurrentPublishedAtAsync(cancellationToken)
-                        ?? FormatUtc(DateTimeOffset.UtcNow);
-        var message = new AbusePreventionConfigMessage
-        {
-            Enabled = config.Enabled,
-            MaxEmptyClaims = config.MaxEmptyClaims,
-            BanMinutes = config.BanMinutes,
-            UpdatedAt = updatedAt
-        };
-        await _mqtt.PublishAbusePreventionAsync(message, cancellationToken);
-    }
-
-    private async Task TickLoopAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            while (await _tickTimer.WaitForNextTickAsync(cancellationToken))
-            {
-                try
-                {
-                    await _sessionService.TickAsync(cancellationToken);
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    Dispatcher.Invoke(() => ApplyStatus(
-                        new MqttConnectionStatus(_mqtt.IsConnected, "Session tick failed.", ex.Message)));
-                }
-
-                // Refresh the Time Remaining column AFTER the session tick
-                // so any lock transition the tick just produced is visible
-                // on the same cycle. Cheap — it's just a string update per
-                // row, no DB read.
-                Dispatcher.Invoke(RefreshStationTimeRemaining);
-                await DispatchAutoIdleShutdownsAsync(cancellationToken);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-        }
-    }
-
-    private async Task DispatchAutoIdleShutdownsAsync(CancellationToken cancellationToken)
-    {
-        var config = _pcPolicyConfig;
-        var snapshots = Dispatcher.Invoke(() =>
-            _stations
-                .Select(row => new PcIdleStationSnapshot(
-                    row.StationId,
-                    row.DeviceType,
-                    row.IsOnline,
-                    _sessionService.GetLiveRemainingSeconds(row.StationId) ?? 0,
-                    row.HasActiveClaim))
-                .ToArray());
-
-        var targets = _pcIdleShutdownTracker.Update(config, snapshots);
-        if (targets.Count == 0)
-        {
-            return;
-        }
-
-        var sent = new List<string>();
-        foreach (var stationId in targets)
-        {
-            var result = await _adminCommandService.ShutdownPcAsync(
-                stationId,
-                "auto idle shutdown",
-                cancellationToken);
-
-            if (result.Status == AdminCommandStatus.Published)
-            {
-                sent.Add(stationId);
-                if (result.RequestId is not null)
-                {
-                    Dispatcher.Invoke(() =>
-                        _pendingCommandLabels[result.RequestId] = "Auto Idle Shutdown");
-                }
-            }
-        }
-
-        if (sent.Count > 0)
-        {
-            Dispatcher.Invoke(() =>
-                SetAddTimeStatus(
-                    $"Auto Idle Shutdown: sent to {string.Join(", ", sent)}.",
-                    isError: false));
-        }
-    }
-
-    private async Task BackupLoopAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            await CreateScheduledBackupIfDueAsync(cancellationToken);
-
-            while (await _backupTimer.WaitForNextTickAsync(cancellationToken))
-            {
-                await CreateScheduledBackupIfDueAsync(cancellationToken);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-        }
-    }
-
-    private async Task CreateScheduledBackupIfDueAsync(CancellationToken cancellationToken)
-    {
-        if (HasBackupTodayUtc(_backupOptions.BackupRootPath))
-        {
-            Dispatcher.Invoke(() =>
-            {
-                BackupStatusText.Text = "Backup: already completed today";
-                UpdateBackupControls();
-            });
-            return;
-        }
-
-        await RunBackupAsync("scheduled", showDialog: false, cancellationToken);
-    }
-
     private async void OnBackupNowClicked(object sender, RoutedEventArgs e)
     {
-        await RunBackupAsync("manual", showDialog: true, _shutdown.Token);
+        var report = await _host.RunBackupAsync("manual", _host.ShutdownToken);
+        switch (report.State)
+        {
+            case BackupState.Busy:
+                MessageBox.Show(this, "A backup is already running.", "Backup",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                break;
+            case BackupState.Completed:
+                MessageBox.Show(this, $"Backup completed.\n\nFolder:\n{report.Result!.BackupDirectory}", "Backup",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                break;
+            case BackupState.Failed:
+                MessageBox.Show(this, $"Backup failed: {report.Error}", "Backup",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+                break;
+        }
+    }
+
+    // Backup status line; reports come from the host (scheduled and manual).
+    private void ShowBackupStatus(BackupReport report)
+    {
+        switch (report.State)
+        {
+            case BackupState.AlreadyDoneToday:
+                BackupStatusText.Text = "Backup: already completed today";
+                break;
+            case BackupState.Running:
+                BackupStatusText.Text = "Backup: running...";
+                break;
+            case BackupState.Completed:
+                BackupStatusText.Text = FormatBackupStatus(report.Result!);
+                break;
+            case BackupState.Failed:
+                BackupStatusText.Text = $"Backup: failed - {report.Error}";
+                break;
+        }
+
+        UpdateBackupControls();
     }
 
     private void OnOpenBackupsClicked(object sender, RoutedEventArgs e)
@@ -2219,82 +1712,6 @@ public partial class MainWindow : Window
                 "Backups",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
-        }
-    }
-
-    private async Task RunBackupAsync(
-        string reason,
-        bool showDialog,
-        CancellationToken cancellationToken)
-    {
-        if (!await _backupGate.WaitAsync(0, cancellationToken))
-        {
-            if (showDialog)
-            {
-                MessageBox.Show(
-                    this,
-                    "A backup is already running.",
-                    "Backup",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
-            }
-            return;
-        }
-
-        Dispatcher.Invoke(() =>
-        {
-            _isBackingUp = true;
-            BackupStatusText.Text = "Backup: running...";
-            UpdateBackupControls();
-        });
-
-        try
-        {
-            var result = await _backupService.CreateBackupAsync(
-                _backupOptions with { Reason = reason },
-                cancellationToken);
-
-            Dispatcher.Invoke(() =>
-            {
-                BackupStatusText.Text = FormatBackupStatus(result);
-                if (showDialog)
-                {
-                    MessageBox.Show(
-                        this,
-                        $"Backup completed.\n\nFolder:\n{result.BackupDirectory}",
-                        "Backup",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Information);
-                }
-            });
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception ex)
-        {
-            Dispatcher.Invoke(() =>
-            {
-                BackupStatusText.Text = $"Backup: failed - {ex.Message}";
-                if (showDialog)
-                {
-                    MessageBox.Show(
-                        this,
-                        $"Backup failed: {ex.Message}",
-                        "Backup",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Error);
-                }
-            });
-        }
-        finally
-        {
-            _backupGate.Release();
-            Dispatcher.Invoke(() =>
-            {
-                _isBackingUp = false;
-                UpdateBackupControls();
-            });
         }
     }
 
@@ -2601,7 +2018,7 @@ public partial class MainWindow : Window
             var result = await _adminTimeService.TransferTimeAsync(
                 source.StationId,
                 target.StationId,
-                _shutdown.Token);
+                _host.ShutdownToken);
 
             switch (result.Status)
             {
@@ -2772,9 +2189,9 @@ public partial class MainWindow : Window
             ? "Broker: 127.0.0.1:1883"
             : status.Detail;
         var verbose = $"{status.Message}\n{detail}\nStations: {_stations.Count}\nAcceptor: {_acceptorGridStateText}";
-        if (!string.IsNullOrWhiteSpace(_discoveryDiagnosticsText))
+        if (!string.IsNullOrWhiteSpace(_host.DiscoveryDiagnosticsText))
         {
-            verbose += $"\n{_discoveryDiagnosticsText}";
+            verbose += $"\n{_host.DiscoveryDiagnosticsText}";
         }
         DetailText.Text = verbose;
         VerboseStatusIcon.ToolTip = verbose;
@@ -2940,8 +2357,8 @@ public partial class MainWindow : Window
 
     private void UpdateBackupControls()
     {
-        BackupNowButton.IsEnabled = !_isBackingUp && !_shutdown.IsCancellationRequested;
-        OpenBackupsButton.IsEnabled = !_shutdown.IsCancellationRequested;
+        BackupNowButton.IsEnabled = !_host.IsBackingUp && !_host.IsShuttingDown;
+        OpenBackupsButton.IsEnabled = !_host.IsShuttingDown;
     }
 
     private void SetAddTimeStatus(string message, bool isError)
@@ -2963,39 +2380,8 @@ public partial class MainWindow : Window
 
     private async void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        _shutdown.Cancel();
-        _tickTimer.Dispose();
-        _backupTimer.Dispose();
-
-        if (_tickLoop is not null)
-        {
-            try
-            {
-                await _tickLoop;
-            }
-            catch (OperationCanceledException)
-            {
-            }
-        }
-
-        if (_backupLoop is not null)
-        {
-            try
-            {
-                await _backupLoop;
-            }
-            catch (OperationCanceledException)
-            {
-            }
-        }
-
-        await _mqtt.DisposeAsync();
-        _udpBroadcaster?.Dispose();
-        _mdnsAdvertiser?.Dispose();
-        _httpServer?.Dispose();
-        _onlineUpdatePoller?.Dispose();
-        _backupGate.Dispose();
-        _shutdown.Dispose();
+        // Stops loops, broker connection, discovery, OTA server and poller.
+        await _host.DisposeAsync();
     }
 
     // ---------- S50a server self-update ----------
@@ -3008,7 +2394,7 @@ public partial class MainWindow : Window
             var options = new MqttClientOptionsBuilder()
                 .WithTcpServer(_mqttConfig.Host, _mqttConfig.Port)
                 .Build();
-            await client.ConnectAsync(options, _shutdown.Token);
+            await client.ConnectAsync(options, _host.ShutdownToken);
 
             var received = new TaskCompletionSource<string?>();
             client.ApplicationMessageReceivedAsync += args =>
@@ -3021,9 +2407,9 @@ public partial class MainWindow : Window
             await client.SubscribeAsync(
                 new MqttClientSubscribeOptionsBuilder()
                     .WithTopicFilter(UpdateManifest.MqttTopic)
-                    .Build(), _shutdown.Token);
+                    .Build(), _host.ShutdownToken);
 
-            var timeout = Task.Delay(3000, _shutdown.Token);
+            var timeout = Task.Delay(3000, _host.ShutdownToken);
             var winner = await Task.WhenAny(received.Task, timeout);
             await client.DisconnectAsync(); client.Dispose();
 
@@ -3085,7 +2471,7 @@ public partial class MainWindow : Window
                 return;
 
             using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
-            var bytes = await http.GetByteArrayAsync(manifest.Server.Url, _shutdown.Token);
+            var bytes = await http.GetByteArrayAsync(manifest.Server.Url, _host.ShutdownToken);
 
             var actualHash = Convert.ToHexString(SHA256.HashData(bytes));
             if (!string.Equals(actualHash, manifest.Server.Sha256, StringComparison.OrdinalIgnoreCase))
@@ -3100,7 +2486,7 @@ public partial class MainWindow : Window
             var elevate = false;
             try
             {
-                await File.WriteAllBytesAsync(newExePath, bytes, _shutdown.Token);
+                await File.WriteAllBytesAsync(newExePath, bytes, _host.ShutdownToken);
             }
             catch (UnauthorizedAccessException)
             {
@@ -3110,7 +2496,7 @@ public partial class MainWindow : Window
                 var staging = App.UpdateStagingDirectory();
                 Directory.CreateDirectory(staging);
                 newExePath = Path.Combine(staging, "RentalServer.exe.new");
-                await File.WriteAllBytesAsync(newExePath, bytes, _shutdown.Token);
+                await File.WriteAllBytesAsync(newExePath, bytes, _host.ShutdownToken);
                 elevate = true;
                 MessageBox.Show(this,
                     "Windows will ask for permission to install the update. Click Yes.",
@@ -3135,66 +2521,5 @@ public partial class MainWindow : Window
                 "Update Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
-
-    // ---------- S46 LAN discovery ----------
-
-    private void StartDiscoveryBroadcaster()
-    {
-        // advertiseHost (config override) wins when set — the escape hatch
-        // for a multi-homed server where auto-detection could legitimately
-        // pick either NIC. Otherwise auto-detect, then fall back to the
-        // broker host itself (existing behavior).
-        var candidates = DescribeCandidateAdapters();
-        foreach (var line in candidates)
-        {
-            Debug.WriteLine($"[discovery] candidate adapter: {line}");
-        }
-
-        var advertiseHostOverride = _mqttConfig.AdvertiseHost;
-        var usingOverride = !string.IsNullOrWhiteSpace(advertiseHostOverride);
-        var lanIp = usingOverride ? advertiseHostOverride! : GetLanIpAddress() ?? _mqttConfig.Host;
-        _advertisedIp = lanIp;
-        _advertiseHostOverridden = usingOverride;
-
-        var chosenSource = usingOverride ? "advertiseHost config override" : "auto-detected/fallback";
-        Debug.WriteLine($"[discovery] chosen advertise IP: {lanIp} (source: {chosenSource})");
-
-        // Mirror the same lines into the operator-visible tooltip (VerboseStatusIcon,
-        // via ApplyStatus) — Debug.WriteLine above is invisible in a Release build,
-        // and this is the one diagnostic an operator needs on a multi-homed server
-        // to explain why a Wi-Fi device (tablet/coin box) picked .200 vs .201.
-        var diagnosticsLines = new List<string> { "Discovery:" };
-        diagnosticsLines.AddRange(candidates.Select(line => $"  adapter: {line}"));
-        diagnosticsLines.Add($"  chosen advertise IP: {lanIp} (source: {chosenSource})");
-        _discoveryDiagnosticsText = string.Join("\n", diagnosticsLines);
-
-        // Force the tooltip to pick up the discovery lines now — ApplyStatus
-        // already ran once during connect (before discovery started), so
-        // without this the operator wouldn't see them until the next
-        // reconnect/status event.
-        ApplyStatus(new MqttConnectionStatus(
-            _mqtt.IsConnected,
-            _mqtt.IsConnected ? "Server online" : "Server offline"));
-
-        _udpBroadcaster = new UdpDiscoveryBroadcaster(lanIp, _mqttConfig.Port, "1.1.0");
-        _udpBroadcaster.Start();
-        Debug.WriteLine($"[discovery] UDP broadcaster started — advertising {lanIp}:{_mqttConfig.Port}");
-
-        // mDNS advertiser runs alongside UDP: multicast reaches Wi-Fi devices
-        // (tablets, ESP32) that the wired-only limited broadcast can't. Wrapped
-        // because mDNS is best-effort — a 5353 bind failure must not take the
-        // server down; UDP discovery + fixed-IP fallback still work.
-        try
-        {
-            _mdnsAdvertiser = new MdnsDiscoveryAdvertiser(lanIp, _mqttConfig.Port, "1.1.0");
-            _mdnsAdvertiser.Start();
-            _mdnsRunning = true;
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[discovery] mDNS advertiser failed to start: {ex.Message}");
-        }
-    }
-
 
 }
