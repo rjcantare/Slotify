@@ -66,7 +66,7 @@ button{font-family:inherit}
 .nav a:hover{background:#ffffff0d;color:#fff}
 .nav a.on{background:linear-gradient(90deg,rgba(224,165,40,.22),rgba(224,165,40,.04));color:#fff;box-shadow:inset 3px 0 0 var(--amber)}
 .nav a.on svg{color:var(--amber);opacity:1}
-.nav .sec{font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:#6F6B86;margin:18px 10px 6px;font-weight:700}
+.nav .sec{font-size:12px;color:#7D7896;margin:18px 10px 6px;font-weight:700}
 .nb{margin-left:auto;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;background:var(--red);color:#fff}
 .nb.am{background:var(--amber);color:var(--ink)}
 .status{margin-top:auto;background:#ffffff0a;border:1px solid #ffffff12;border-radius:12px;padding:11px 12px;font-size:12px;color:#BDB9CF;position:relative;z-index:1}
@@ -136,7 +136,10 @@ button{font-family:inherit}
 .unit .hd{display:flex;align-items:center;gap:7px}
 .unit .dev{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--surface-2);color:var(--muted)}
 .unit .dev svg{width:15px;height:15px}
-.unit .name{font-weight:800;font-size:14.5px;letter-spacing:-.01em}
+.unit .name{font-weight:800;font-size:14.5px;letter-spacing:-.01em;white-space:nowrap}
+.unit .hd .tag{margin-left:auto;white-space:nowrap}
+.unit .body>div{min-width:0}
+.unit .time{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .unit .tag{margin-left:auto;font-size:10.5px;padding:2px 7px}
 .unit .body{display:flex;align-items:center;gap:10px}
 .ring{width:46px;height:46px;flex:none}
@@ -171,7 +174,7 @@ button{font-family:inherit}
 .sheet .big{font-size:32px;font-weight:800;letter-spacing:-.03em;line-height:1.1;margin-top:2px}
 .sheet .meta{color:var(--muted);font-size:12px;margin-top:2px}
 .sheet .bd{padding:4px 18px 18px}
-.lbl{font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.09em;margin:16px 0 8px;display:flex;align-items:center;gap:8px}
+.lbl{font-size:12.5px;font-weight:700;color:var(--muted);margin:16px 0 8px;display:flex;align-items:center;gap:8px}
 .lbl::after{content:"";flex:1;height:1px;background:var(--line)}
 .row{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
 .row .btn{padding:10px 0}
@@ -211,7 +214,7 @@ button{font-family:inherit}
 .card .ch .sp{flex:1}
 table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:11px 18px;border-bottom:1px solid var(--line)}
-th{font-size:11px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.08em;background:var(--surface-2)}
+th{font-size:12px;color:var(--muted);font-weight:700;background:var(--surface-2)}
 td.r,th.r{text-align:right}
 tbody tr:hover{background:color-mix(in srgb,var(--surface-2) 60%,transparent)}
 tr:last-child td{border-bottom:0}
@@ -275,7 +278,11 @@ tr:last-child td{border-bottom:0}
 .pb .unit .time{font-size:16px}
 .pb .unit .dev{width:22px;height:22px}
 .pb .unit .name{font-size:13px}
-.pb .unit .tag,.pb .unit .cap{display:none}
+.pb .unit .tag,.pb .unit .cap,.pb .unit .body>svg,.pb .unit .lock,.pb .unit .coin{display:none}
+.pb .unit .time{font-size:19px}
+.pb .u-free .time,.pb .u-off .time{font-size:13px}
+.pb .u-use{box-shadow:inset 3px 0 0 var(--green)} .pb .u-low{box-shadow:inset 3px 0 0 var(--orange)} .pb .u-coin{box-shadow:inset 3px 0 0 var(--amber)}
+.phone{zoom:.9}
 .tabbar{display:flex;border-top:1px solid var(--line);background:var(--surface);padding-bottom:8px}
 .tabbar span{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;padding:8px 0 0;color:var(--muted);font-weight:600}
 .tabbar svg{width:20px;height:20px}
@@ -311,6 +318,12 @@ tr:last-child td{border-bottom:0}
 .sw.on{background:var(--green)} .sw.on::after{left:20px}
 
 .screen{display:none} .screen.on{display:block}
+:root[data-theme="dark"]{color-scheme:dark}
+.btn:focus-visible,.act:focus-visible,.unit:focus-visible,.opt:focus-visible,.seg span:focus-visible,.nav a:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+button,.unit,.opt{touch-action:manipulation}
+select.inp{background-color:var(--surface);color:var(--text)}
+@media (prefers-reduced-motion:reduce){.live,.u-coin .coin{animation:none}.unit,.btn{transition:none}}
+.side{width:auto} .win{grid-template-columns:252px 1fr}
 </style>
 </head>
 <body>
@@ -379,7 +392,7 @@ tr:last-child td{border-bottom:0}
       <a data-s="access"><svg><use href="#i-phone"/></svg>Phone access <span class="nb am">2</span></a>
       <div class="sec">Maintenance</div>
       <a data-s="setup"><svg><use href="#i-check"/></svg>Check Setup <span class="nb">1</span></a>
-      <a data-s="sys"><svg><use href="#i-cloud"/></svg>Backup &amp; updates <span class="nb am">Bago</span></a>
+      <a data-s="sys"><svg><use href="#i-cloud"/></svg>Backup &amp; updates <span class="nb am" style="width:9px;height:9px;padding:0" title="May bagong update" aria-label="May bagong update"></span></a>
       <a><svg><use href="#i-heart"/></svg>Health</a>
     </nav>
     <div class="status">
@@ -617,7 +630,7 @@ tr:last-child td{border-bottom:0}
                 <div style="margin-top:10px">
                   <button class="act"><span class="ai t-amber"><svg><use href="#i-swap"/></svg></span>Ilipat ang oras<span class="chev">›</span></button>
                   <button class="act"><span class="ai t-red"><svg><use href="#i-x"/></svg></span>I-clear ang oras<span class="chev">›</span></button>
-                  <button class="act" disabled style="opacity:.5"><span class="ai t-slate"><svg><use href="#i-power"/></svg></span>Reboot / shut down<span class="chev" style="font-size:11px">desktop lang</span></button>
+                  <button class="act" disabled style="opacity:.5"><span class="ai t-slate"><svg><use href="#i-power"/></svg></span>Reboot<span class="chev" style="font-size:11px">sa desktop</span></button>
                 </div>
               </div>
             </div>
@@ -629,7 +642,7 @@ tr:last-child td{border-bottom:0}
                 <div style="font-weight:800;font-size:17px">Dagdagan ang PC-05 ng 1 oras?</div>
                 <div class="num" style="margin:12px 0;font-size:22px;font-weight:800">1:12:30 <span style="color:var(--muted)">→</span> <span style="color:var(--green)">2:12:30</span></div>
                 <div style="color:var(--muted);font-size:12.5px;margin-bottom:16px">Libreng oras (walang barya). Ire-record bilang<br><b style="color:var(--text)">Admin · Phone ni Rain</b></div>
-                <div style="display:flex;gap:8px"><button class="btn ghost" style="flex:1">Huwag</button><button class="btn pri" style="flex:1.3">Oo, idagdag</button></div>
+                <div style="display:flex;gap:8px"><button class="btn ghost" style="flex:1">Huwag</button><button class="btn pri" style="flex:1.3;white-space:nowrap">Idagdag</button></div>
               </div>
             </div>
           </div></div>
@@ -687,12 +700,12 @@ const units=[
  ["PC-05","pc","use","1:12:30",.6],["PC-06","pc","use","2:05:44",.9],["PC-07","pc","free","",0],["PC-08","pc","free","",0],
  ["PC-09","pc","use","0:22:15",.25],["PC-10","pc","off","",0],["PC-11","pc","free","",0],["PC-12","pc","off","",0],
  ["TAB-01","tab","low","0:04:20",.08],["TAB-02","tab","off","",0]];
-const st={use:["Gamit","t-green"],low:["Paubos","t-orange"],coin:["Naghuhulog","t-amber"],free:["Bakante","t-slate"],off:["Offline","t-slate"]};
+const st={use:["Gamit","t-green"],low:["Paubos","t-orange"],coin:["Barya","t-amber"],free:["Bakante","t-slate"],off:["Offline","t-slate"]};
 const C=2*Math.PI*19;
 function ring(p){return `<svg class="ring" viewBox="0 0 46 46"><circle class="tr" cx="23" cy="23" r="19"/><circle class="pr" cx="23" cy="23" r="19" stroke-dasharray="${(C*p).toFixed(1)} ${C.toFixed(1)}"/></svg>`}
 function card(u,sel){const[n,k,s,t,p]=u;const[lab,cls]=st[s];
  let vis,txt,cap;
- if(s==="coin"){vis=`<span class="coin">₱</span>`;txt=`<div class="time num" style="font-size:17px">Naghuhulog…</div>`;cap="Claim window bukas";}
+ if(s==="coin"){vis=`<span class="coin">₱</span>`;txt=`<div class="time num" style="color:var(--amber-lo)">+₱5</div>`;cap="Naghuhulog…";}
  else if(s==="free"){vis=`<span class="lock"><svg><use href="#i-lock"/></svg></span>`;txt=`<div class="time">Naka-lock</div>`;cap="Handa na";}
  else if(s==="off"){vis=`<span class="lock"><svg><use href="#i-off"/></svg></span>`;txt=`<div class="time">${n==="PC-12"?"Kahapon 9:14 PM":"10 min ago"}</div>`;cap="Huling nakita";}
  else{vis=ring(p);txt=`<div class="time num">${t}</div>`;cap="natitira";}
@@ -727,7 +740,7 @@ document.getElementById("sheet-xfer").innerHTML=head+`<div class="bd">
  </div>`;
 
 // Area chart: today vs yesterday
-(()=>{const t=[40,85,120,150,210,180,265,195],y=[30,60,110,120,160,170,190,210,180,140,120,90],W=640,H=220,P=28,mx=280;
+(()=>{const t=[40,85,120,150,210,180,265,195],y=[30,60,110,120,160,170,190,210,180,140,120,90],W=640,H=220,P=44,mx=280;
  const X=i=>P+i*(W-2*P)/11,Y=v=>H-P-v/mx*(H-2*P);
  const path=a=>a.map((v,i)=>(i?"L":"M")+X(i).toFixed(1)+" "+Y(v).toFixed(1)).join(" ");
  let g="";for(let k=0;k<=4;k++){const yy=Y(k*70);g+=`<line x1="${P}" x2="${W-P}" y1="${yy}" y2="${yy}" stroke="var(--line)"/><text x="${P-6}" y="${yy+4}" font-size="10" text-anchor="end" fill="var(--muted)">₱${k*70}</text>`;}
@@ -739,7 +752,7 @@ document.getElementById("sheet-xfer").innerHTML=head+`<div class="bd">
  <circle cx="${X(7)}" cy="${Y(195)}" r="5" fill="#E0A528" stroke="var(--surface)" stroke-width="2"/>
  <circle cx="${X(6)}" cy="${Y(265)}" r="4" fill="var(--surface)" stroke="#E0A528" stroke-width="2"/><text x="${X(6)}" y="${Y(265)-10}" text-anchor="middle" font-size="11" font-weight="800" fill="currentColor">₱265</text>`;})();
 const pu=[["PC-05",185],["PC-01",160],["PC-06",150],["TAB-01",95]];
-perunit.innerHTML=pu.map(([u,p])=>`<tr><td style="width:70px"><b>${u}</b></td><td><div style="height:8px;border-radius:99px;background:var(--ring-track)"><div style="height:100%;border-radius:99px;width:${p/185*100}%;background:${u.startsWith("TAB")?"var(--violet)":"var(--amber)"}"></div></div></td><td class="r num" style="width:70px"><b>₱${p}</b></td></tr>`).join("");
+perunit.innerHTML=pu.map(([u,p])=>`<tr><td style="width:80px;white-space:nowrap"><b>${u}</b></td><td><div style="height:8px;border-radius:99px;background:var(--ring-track)"><div style="height:100%;border-radius:99px;width:${p/185*100}%;background:${u.startsWith("TAB")?"var(--violet)":"var(--amber)"}"></div></div></td><td class="r num" style="width:70px"><b>₱${p}</b></td></tr>`).join("");
 const cr=[["3:40 PM","PC-04",5,"30 min",0],["3:31 PM","PC-09",10,"1 hr",0],["3:18 PM","PC-05",20,"2 hr",0],["3:02 PM","PC-08",0,"+30 min",1],["2:55 PM","TAB-01",5,"30 min",0],["2:41 PM","PC-02",1,"6 min",0]];
 coinrows.innerHTML=cr.map(([t,u,p,h,a])=>`<tr><td class="num" style="color:var(--muted)">${t}</td><td><b>${u}</b></td><td>${a?'<span class="tag t-violet">Admin · libre</span>':'<span class="tag t-amber">● Coin box</span>'}</td><td class="r num"><b>${p?"₱"+p:"—"}</b></td><td class="r num">${h}</td></tr>`).join("");
 
