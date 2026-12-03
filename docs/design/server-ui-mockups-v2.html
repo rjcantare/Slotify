@@ -707,7 +707,7 @@ function card(u,sel){const[n,k,s,t,p]=u;const[lab,cls]=st[s];
  let vis,txt,cap;
  if(s==="coin"){vis=`<span class="coin">₱</span>`;txt=`<div class="time num" style="color:var(--amber-lo)">+₱5</div>`;cap="Naghuhulog…";}
  else if(s==="free"){vis=`<span class="lock"><svg><use href="#i-lock"/></svg></span>`;txt=`<div class="time">Naka-lock</div>`;cap="Handa na";}
- else if(s==="off"){vis=`<span class="lock"><svg><use href="#i-off"/></svg></span>`;txt=`<div class="time">${n==="PC-12"?"Kahapon 9:14 PM":"10 min ago"}</div>`;cap="Huling nakita";}
+ else if(s==="off"){vis=`<span class="lock"><svg><use href="#i-off"/></svg></span>`;txt=`<div class="time">${n==="PC-12"?"Kahapon":"10 min ago"}</div>`;cap="Huling nakita";}
  else{vis=ring(p);txt=`<div class="time num">${t}</div>`;cap="natitira";}
  return `<div class="unit u-${s}${k==="tab"?" tabdev":""}${sel===n?" sel":""}"><div class="hd"><span class="dev"><svg><use href="#i-${k==="pc"?"pc":"tablet"}"/></svg></span><span class="name">${n}</span><span class="tag ${cls}">${lab}</span></div>
  <div class="body">${vis}<div>${txt}<div class="cap">${cap}</div></div></div></div>`}
