@@ -33,12 +33,14 @@ public sealed class WebPanel : IAsyncDisposable
 
     private readonly ServerHost _host;
     private readonly PanelSnapshotBuilder _snapshots;
+    private readonly StationActions _actions;
     private WebApplication? _app;
 
     public WebPanel(ServerHost host)
     {
         _host = host;
         _snapshots = new PanelSnapshotBuilder(host);
+        _actions = new StationActions(host);
     }
 
     public bool IsRunning => _app is not null;
@@ -72,6 +74,19 @@ public sealed class WebPanel : IAsyncDisposable
                 await ctx.Response.WriteAsync(JsonSerializer.Serialize(snapshot, Json), ctx.RequestAborted);
             });
             app.MapGet("/api/stream", StreamAsync);
+
+            // Station time actions (step 3). The guard above requires the
+            // panel's own origin + X-Slotify-Panel header on every POST.
+            app.MapPost("/api/units/{id}/add", async (string id, TimeBody body, CancellationToken ct) =>
+                Results.Json(await _actions.AddTimeAsync(id, body.Seconds, ct), Json));
+            app.MapPost("/api/units/{id}/remove", async (string id, TimeBody body, CancellationToken ct) =>
+                Results.Json(await _actions.RemoveTimeAsync(id, body.Seconds, ct), Json));
+            app.MapPost("/api/units/{id}/clear", async (string id, CancellationToken ct) =>
+                Results.Json(await _actions.ClearTimeAsync(id, ct), Json));
+            app.MapGet("/api/units/{id}/transfer", (string id) =>
+                Results.Json(_actions.GetTransferChoices(id), Json));
+            app.MapPost("/api/units/{id}/transfer", async (string id, TransferBody body, CancellationToken ct) =>
+                Results.Json(await _actions.TransferAsync(id, body.Target ?? string.Empty, ct), Json));
 
             await app.StartAsync(_host.ShutdownToken);
             _app = app;
@@ -156,3 +171,7 @@ public sealed class WebPanel : IAsyncDisposable
         _app = null;
     }
 }
+
+public sealed record TimeBody(int Seconds);
+
+public sealed record TransferBody(string? Target);

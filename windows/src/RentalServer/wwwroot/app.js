@@ -1,4 +1,4 @@
-// Slotify web panel: live dashboard (Phase 2 step 2, read-only).
+// Slotify web panel: live dashboard with station time actions (Phase 2 step 3).
 // Data comes from /api/stream (one snapshot per second). Station names and
 // versions arrive from devices on the LAN, so everything is rendered with
 // textContent / attributes only, never innerHTML.
@@ -81,7 +81,8 @@
     var b = el("button", "unit u-" + u.state + (u.type === "tab" ? " u-tab" : "") + (u.id === selected ? " sel" : ""));
     b.type = "button";
     b.setAttribute("aria-pressed", u.id === selected ? "true" : "false");
-    b.addEventListener("click", function () { selected = u.id; render(); });
+    b.dataset.id = u.id;
+    b.addEventListener("click", function () { if (selected !== u.id) { sheetMode = "actions"; transferPick = null; } selected = u.id; render(); });
 
     var hd = el("div", "hd");
     var dev = el("span", "dev"); dev.appendChild(icon(u.type === "pc" ? "i-pc" : u.type === "tab" ? "i-tablet" : "i-phone"));
@@ -113,37 +114,209 @@
     return b;
   }
 
-  function renderSheet(units) {
-    var sheet = $("sheet");
-    sheet.textContent = "";
-    var u = units.filter(function (x) { return x.id === selected; })[0];
-    if (!u) {
-      sheet.appendChild(el("div", "none", "Pumili ng unit para makita ang detalye."));
-      return;
-    }
+  // ---------- Action sheet ----------
+  // Built once per (unit, mode, state); each tick only refreshes the numbers,
+  // so typing in the amount box or picking a target isn't wiped every second.
+
+  var sheetMode = "actions";   // "actions" | "transfer" | "clear"
+  var sheetKey = "";
+  var busy = false;
+  var transferPick = null;
+
+  function api(path, body) {
+    return fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Slotify-Panel": "1" },
+      body: JSON.stringify(body || {})
+    }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+  }
+
+  function toast(ok, message) {
+    var t = $("toast");
+    t.textContent = "";
+    t.className = "toast on " + (ok ? "ok" : "err");
+    t.appendChild(el("span", "ic", ok ? "✓" : "!"));
+    t.appendChild(el("span", null, message));
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(function () { t.className = "toast"; }, 6000);
+  }
+
+  function run(promise, after) {
+    busy = true; sheetKey = ""; render();
+    promise.then(function (res) { toast(res.ok, res.message); if (after) after(res); })
+      .catch(function (e) { toast(false, "Hindi naabot ang server (" + e.message + ")."); })
+      .then(function () { busy = false; sheetKey = ""; render(); });
+  }
+
+  function btn(cls, text, onClick, disabled) {
+    var b = el("button", "btn " + cls, text);
+    b.type = "button";
+    b.disabled = !!disabled || busy;
+    if (onClick) b.addEventListener("click", onClick);
+    return b;
+  }
+
+  function actionRow(id, cls, items, op) {
+    var row = el("div", "row" + (items.length === 3 ? " row3" : ""));
+    items.forEach(function (it) {
+      row.appendChild(btn(cls + (it[2] ? " " + it[2] : ""), it[0], function () {
+        run(api("/api/units/" + encodeURIComponent(id) + "/" + op, { seconds: it[1] }));
+      }));
+    });
+    return row;
+  }
+
+  function sheetHead(u) {
     var st = STATE[u.state] || STATE.off;
-    var head = el("div", "head");
+    var head = el("div", "head head-" + u.state);
     var info = el("div");
     var h2 = el("h2", null, u.name + " ");
     h2.appendChild(el("span", "tag " + st[1], st[0]));
     info.appendChild(h2);
     var running = u.state === "use" || u.state === "low";
-    info.appendChild(el("div", "big num", running ? hms(u.remainingSeconds) : st[0]));
+    var big = el("div", "big num", running ? hms(u.remainingSeconds) : st[0]);
+    big.id = "sheetBig";
+    info.appendChild(big);
     info.appendChild(el("div", "meta",
       (u.type === "pc" ? "PC" : u.type === "tab" ? "Tablet" : "Phone") +
       (u.appVersion ? ", client v" + u.appVersion : "")));
     head.appendChild(info);
-    sheet.appendChild(head);
+    return head;
+  }
 
-    var bd = el("div", "bd");
+  function buildActions(bd, u) {
+    var id = u.id;
+    if (u.state === "off") {
+      bd.appendChild(el("p", "hint-box", "Offline ang unit na ito. Buksan muna ang PC o tablet para magamit ang mga button."));
+      return;
+    }
     bd.appendChild(el("div", "lbl", "Dagdag oras"));
-    var row = el("div", "row");
-    ["+15m", "+30m", "+1h", "+2h"].forEach(function (t) {
-      var b = el("button", "btn add", t); b.type = "button"; b.disabled = true; row.appendChild(b);
-    });
+    bd.appendChild(actionRow(id, "add", [["+15m", 900], ["+30m", 1800], ["+1h", 3600, "pri"], ["+2h", 7200]], "add"));
+    bd.appendChild(el("div", "lbl", "Bawas oras"));
+    bd.appendChild(actionRow(id, "sub", [["−30m", 1800], ["−1h", 3600], ["−2h", 7200]], "remove"));
+
+    var custom = el("div", "custom");
+    var amount = el("input", "inp num");
+    amount.type = "number"; amount.min = "1"; amount.value = "45"; amount.inputMode = "numeric";
+    amount.setAttribute("aria-label", "Ilang oras o minuto"); amount.autocomplete = "off";
+    var unit = el("select", "inp");
+    unit.setAttribute("aria-label", "Unit ng oras");
+    [["min", "min"], ["hr", "hr"]].forEach(function (o) { var op = el("option", null, o[1]); op.value = o[0]; unit.appendChild(op); });
+    function secs() { var n = parseFloat(amount.value); return isFinite(n) ? Math.ceil(n * (unit.value === "hr" ? 3600 : 60)) : 0; }
+    custom.appendChild(amount); custom.appendChild(unit);
+    custom.appendChild(btn("add", "Idagdag", function () { run(api("/api/units/" + encodeURIComponent(id) + "/add", { seconds: secs() })); }));
+    custom.appendChild(btn("sub", "Bawasan", function () { run(api("/api/units/" + encodeURIComponent(id) + "/remove", { seconds: secs() })); }));
+    bd.appendChild(custom);
+
+    bd.appendChild(el("div", "lbl", "Oras"));
+    var isPc = u.type === "pc";
+    var canMove = isPc && (u.state === "use" || u.state === "low");
+    bd.appendChild(actBtn("t-amber", "Ilipat ang oras",
+      !isPc ? "PC lang ang puwede" : canMove ? "Pumili ng PC na tatanggap" : "Walang oras na maililipat",
+      function () { sheetMode = "transfer"; transferPick = null; sheetKey = ""; render(); }, !canMove));
+    var hasTime = u.state === "use" || u.state === "low";
+    bd.appendChild(actBtn("t-red", "I-clear ang oras", "Magla-lock ang unit",
+      function () { sheetMode = "clear"; sheetKey = ""; render(); }, !hasTime));
+  }
+
+  function actBtn(tone, title, sub, onClick, disabled) {
+    var b = el("button", "act");
+    b.type = "button";
+    b.disabled = !!disabled || busy;
+    var ai = el("span", "ai " + tone, tone === "t-red" ? "✕" : "⇄");
+    ai.setAttribute("aria-hidden", "true");
+    b.appendChild(ai);
+    var txt = el("span"); txt.appendChild(document.createTextNode(title)); txt.appendChild(el("small", null, sub));
+    b.appendChild(txt);
+    b.appendChild(el("span", "chev", "›"));
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  function buildClear(bd, u) {
+    var box = el("div", "confirm");
+    box.appendChild(el("b", null, "I-clear ang oras ng " + u.name + "?"));
+    box.appendChild(el("p", null, "Mawawala ang " + hms(u.remainingSeconds) + " na natitira at magla-lock agad ang unit."));
+    var row = el("div", "confirm-row");
+    row.appendChild(btn("ghost", "Huwag", function () { sheetMode = "actions"; sheetKey = ""; render(); }));
+    row.appendChild(btn("danger fill", "Oo, i-clear", function () {
+      run(api("/api/units/" + encodeURIComponent(u.id) + "/clear"), function () { sheetMode = "actions"; });
+    }));
+    box.appendChild(row);
+    bd.appendChild(box);
+  }
+
+  function buildTransfer(bd, u) {
+    var flow = el("div", "xflow");
+    var a = el("div", "end"); a.appendChild(el("b", null, u.name)); a.appendChild(el("span", "num", hms(u.remainingSeconds)));
+    var arrow = el("div", "arrow", "⇄"); arrow.setAttribute("aria-hidden", "true");
+    var b = el("div", "end"); b.appendChild(el("b", "pick", transferPick || "?")); b.appendChild(el("span", null, "naka-lock"));
+    flow.appendChild(a); flow.appendChild(arrow); flow.appendChild(b);
+    bd.appendChild(flow);
+
+    var list = el("div", "opts");
+    list.appendChild(el("div", "muted", "Kinukuha ang listahan…"));
+    bd.appendChild(list);
+
+    var row = el("div", "confirm-row");
+    row.appendChild(btn("ghost", "Cancel", function () { sheetMode = "actions"; sheetKey = ""; render(); }));
+    var go = btn("pri", transferPick ? "Ilipat sa " + transferPick : "Pumili muna ng PC", function () {
+      run(api("/api/units/" + encodeURIComponent(u.id) + "/transfer", { target: transferPick }), function (res) {
+        if (res.ok) { sheetMode = "actions"; selected = transferPick; }
+      });
+    }, !transferPick);
+    row.appendChild(go);
     bd.appendChild(row);
-    bd.appendChild(el("p", "note-soon",
-      "Sa ngayon, tingnan lang muna dito. Para mag-add, bawas, ilipat o i-clear ang oras, gamitin muna ang Slotify Server window. Darating dito ang mga button sa susunod na update."));
+
+    fetch("/api/units/" + encodeURIComponent(u.id) + "/transfer").then(function (r) { return r.json(); }).then(function (ch) {
+      list.textContent = "";
+      if (!ch.canStart) list.appendChild(el("p", "hint-box", ch.reason));
+      var ok = ch.options.filter(function (o) { return o.allowed; });
+      var no = ch.options.filter(function (o) { return !o.allowed; });
+      if (ok.length) list.appendChild(el("div", "lbl", "Puwedeng tumanggap"));
+      ok.forEach(function (o) { list.appendChild(option(o, true)); });
+      if (no.length) list.appendChild(el("div", "lbl", "Hindi puwede"));
+      no.forEach(function (o) { list.appendChild(option(o, false)); });
+    }).catch(function () { list.textContent = "Hindi makuha ang listahan."; });
+
+    function option(o, allowed) {
+      var b = el("button", "opt" + (allowed ? "" : " no") + (o.id === transferPick ? " on" : ""));
+      b.type = "button";
+      b.disabled = !allowed;
+      b.setAttribute("aria-pressed", o.id === transferPick ? "true" : "false");
+      var dev = el("span", "dev"); dev.appendChild(icon("i-pc")); b.appendChild(dev);
+      b.appendChild(el("b", null, o.name));
+      b.appendChild(el("span", "r", allowed ? "Bakante" : o.reason));
+      if (allowed) b.addEventListener("click", function () { transferPick = o.id; sheetKey = ""; render(); });
+      return b;
+    }
+  }
+
+  function renderSheet(units) {
+    var sheet = $("sheet");
+    var u = units.filter(function (x) { return x.id === selected; })[0];
+    var key = u ? [u.id, u.state, sheetMode, busy, transferPick].join("|") : "none";
+    if (key === sheetKey) {
+      // Same layout: only refresh the live time.
+      var big = $("sheetBig");
+      if (big && u && (u.state === "use" || u.state === "low")) big.textContent = hms(u.remainingSeconds);
+      return;
+    }
+    sheetKey = key;
+    sheet.textContent = "";
+    if (!u) {
+      sheetMode = "actions";
+      sheet.appendChild(el("div", "none", "Pumili ng unit para makita ang detalye at mga action."));
+      return;
+    }
+    sheet.appendChild(sheetHead(u));
+    var bd = el("div", "bd");
+    if (sheetMode === "clear" && (u.state === "use" || u.state === "low")) buildClear(bd, u);
+    else if (sheetMode === "transfer" && u.type === "pc" && (u.state === "use" || u.state === "low")) buildTransfer(bd, u);
+    else { sheetMode = "actions"; buildActions(bd, u); }
     sheet.appendChild(bd);
   }
 
@@ -190,6 +363,8 @@
     });
 
     var grid = $("grid");
+    // Keep keyboard focus on the same unit across the 1 s re-render.
+    var focusedId = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.id : null;
     grid.textContent = "";
     if (units.length === 0) {
       var e = el("div", "empty");
@@ -200,6 +375,7 @@
       grid.appendChild(el("div", "empty", "Walang unit na tugma sa filter."));
     } else {
       shown.forEach(function (u) { grid.appendChild(unitCard(u)); });
+      if (focusedId) { var f = grid.querySelector("[data-id=\"" + CSS.escape(focusedId) + "\"]"); if (f) f.focus(); }
     }
     renderSheet(units);
   }
