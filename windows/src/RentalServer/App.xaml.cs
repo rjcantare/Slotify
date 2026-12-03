@@ -30,14 +30,27 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Writes a batch script to %TEMP% that waits 2 s, swaps the old EXE with
-    /// the new one, and re-launches. Caller must then call Shutdown(0) to
-    /// release the file lock so the script's move commands can succeed.
+    /// Writes a batch script that waits 2 s, swaps the old EXE with the new one,
+    /// and re-launches. Caller must then call Shutdown(0) to release the file
+    /// lock so the script's move commands can succeed.
+    ///
+    /// v1.3.4: with <paramref name="elevate"/> the script runs behind a Windows
+    /// admin prompt (UAC). The autostart task runs the server with limited
+    /// rights, so on a PC with UAC on it can't write into Program Files; the new
+    /// EXE is then staged in %ProgramData%\RentalSystem\updates and only the swap
+    /// is elevated. The updated server is started through Explorer so it runs
+    /// with normal rights again. Returns false when the owner clicks No on the
+    /// prompt (nothing was changed).
     /// </summary>
-    public static void LaunchSwapBatch(string exePath, string newExePath)
+    public static bool LaunchSwapBatch(string exePath, string newExePath, bool elevate = false)
     {
         var bakPath = Path.ChangeExtension(exePath, ".exe.bak");
-        var scriptPath = Path.Combine(Path.GetTempPath(), "rental-server-update-swap.cmd");
+        var scriptDir = elevate ? UpdateStagingDirectory() : Path.GetTempPath();
+        Directory.CreateDirectory(scriptDir);
+        var scriptPath = Path.Combine(scriptDir, "rental-server-update-swap.cmd");
+        var relaunch = elevate
+            ? $"start \"\" \"%WINDIR%\\explorer.exe\" \"{exePath}\"\r\n"
+            : $"start \"\" \"{exePath}\"\r\n";
 
         File.WriteAllText(scriptPath,
             $"@echo off\r\n" +
@@ -45,17 +58,34 @@ public partial class App : Application
             $"timeout /t 2 /nobreak >nul\r\n" +
             $"move /Y \"{exePath}\" \"{bakPath}\"\r\n" +
             $"move /Y \"{newExePath}\" \"{exePath}\"\r\n" +
-            $"start \"\" \"{exePath}\"\r\n" +
+            relaunch +
             $"del \"%~f0\"\r\n");
 
-        Process.Start(new ProcessStartInfo
+        try
         {
-            FileName = "cmd.exe",
-            Arguments = $"/C \"{scriptPath}\"",
-            UseShellExecute = true,
-            WindowStyle = ProcessWindowStyle.Hidden
-        });
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "cmd.exe",
+                Arguments = $"/C \"{scriptPath}\"",
+                UseShellExecute = true,
+                Verb = elevate ? "runas" : string.Empty,
+                WindowStyle = ProcessWindowStyle.Hidden
+            });
+            return true;
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            // ERROR_CANCELLED: the owner clicked No on the UAC prompt.
+            try { File.Delete(scriptPath); } catch { /* best-effort */ }
+            return false;
+        }
     }
+
+    /// <summary>%ProgramData%\RentalSystem\updates. The installer grants users modify on RentalSystem.</summary>
+    public static string UpdateStagingDirectory() => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+        "RentalSystem",
+        "updates");
 
     protected override void OnStartup(StartupEventArgs e)
     {

@@ -3145,9 +3145,35 @@ public partial class MainWindow : Window
 
             var exePath = Environment.ProcessPath!;
             var newExePath = Path.ChangeExtension(exePath, ".exe.new");
-            await File.WriteAllBytesAsync(newExePath, bytes, _shutdown.Token);
+            var elevate = false;
+            try
+            {
+                await File.WriteAllBytesAsync(newExePath, bytes, _shutdown.Token);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // v1.3.4: the server runs with limited rights (UAC on), so it
+                // can't write into Program Files. Stage the new EXE in
+                // ProgramData and do only the swap behind an admin prompt.
+                var staging = App.UpdateStagingDirectory();
+                Directory.CreateDirectory(staging);
+                newExePath = Path.Combine(staging, "RentalServer.exe.new");
+                await File.WriteAllBytesAsync(newExePath, bytes, _shutdown.Token);
+                elevate = true;
+                MessageBox.Show(this,
+                    "Windows will ask for permission to install the update. Click Yes.",
+                    "Updates", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
 
-            App.LaunchSwapBatch(exePath, newExePath);
+            if (!App.LaunchSwapBatch(exePath, newExePath, elevate))
+            {
+                try { File.Delete(newExePath); } catch { /* best-effort */ }
+                MessageBox.Show(this,
+                    "Update cancelled. Installing it needs admin rights: click Updates again and choose Yes on the Windows prompt.",
+                    "Updates", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
             Dispatcher.InvokeAsync(() => Application.Current.Shutdown(0));
         }
         catch (OperationCanceledException) { }
