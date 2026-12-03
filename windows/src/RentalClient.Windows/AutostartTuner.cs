@@ -5,10 +5,11 @@ namespace RentalClient.Windows;
 /// <summary>
 /// Keeps the RentalClient logon scheduled-task launch delay short so the kiosk
 /// lock appears quickly after boot. The S38 installer registered the task with a
-/// 20 s AtLogOn delay; the Windows OTA only swaps the EXE and never re-runs the
+/// 20 s AtLogOn delay (later 5 s); the Windows OTA only swaps the EXE and never re-runs the
 /// installer (see App.TryApplyPendingUpdate), so already-deployed PCs keep the
-/// 20 s delay until something fixes the task itself. This self-heals it to 5 s
-/// on launch — the boot after an OTA picks up the shorter delay.
+/// old delay until something fixes the task itself. This self-heals it to 0 s
+/// (v1.3.4) on launch: the next boot starts the kiosk with no delay. On a
+/// diskless PC the fix only sticks once it runs in the image's update mode.
 ///
 /// Best-effort by design: a missing task, insufficient rights, or PowerShell
 /// being unavailable are all swallowed so it can never delay or crash the kiosk.
@@ -17,16 +18,16 @@ namespace RentalClient.Windows;
 /// </summary>
 internal static class AutostartTuner
 {
-    // One read-modify-write: only rewrites when the current delay is missing or
-    // > 5 s, so steady-state boots are a no-op. Uses the ScheduledTasks module —
+    // One read-modify-write: only rewrites when the current delay is > 0 s,
+    // so steady-state boots are a no-op. Uses the ScheduledTasks module —
     // the same mechanism client-install-autostart.cmd uses to register the task.
     private const string PatchScript =
         "$ErrorActionPreference='Stop';" +
         "$t = Get-ScheduledTask -TaskName 'RentalClient';" +
         "$d = $t.Triggers[0].Delay;" +
-        "$needs = $true;" +
-        "if ($d) { try { if ([System.Xml.XmlConvert]::ToTimeSpan($d).TotalSeconds -le 5) { $needs = $false } } catch {} };" +
-        "if ($needs) { $t.Triggers[0].Delay = 'PT5S'; $t | Set-ScheduledTask | Out-Null }";
+        "$needs = $false;" +
+        "if ($d) { try { if ([System.Xml.XmlConvert]::ToTimeSpan($d).TotalSeconds -gt 0) { $needs = $true } } catch { $needs = $true } };" +
+        "if ($needs) { $t.Triggers[0].Delay = 'PT0S'; $t | Set-ScheduledTask | Out-Null }";
 
     public static Task EnsureFastLogonDelayAsync()
     {

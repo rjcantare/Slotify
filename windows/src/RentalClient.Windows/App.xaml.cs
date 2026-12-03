@@ -71,7 +71,7 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        // Self-heal the autostart task's logon delay (was 20 s -> 5 s) on PCs
+        // Self-heal the autostart task's logon delay (20 s / 5 s -> 0 s) on PCs
         // deployed before this build, since OTA only swaps the EXE and never
         // re-runs the installer. Fire-and-forget, best-effort, off-thread.
         _ = AutostartTuner.EnsureFastLogonDelayAsync();

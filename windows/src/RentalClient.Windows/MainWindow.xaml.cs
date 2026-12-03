@@ -81,6 +81,23 @@ public partial class MainWindow : Window
         _adminPasswordCache = new AdminPasswordConfigCache(_config.StationId);
         _adminConfig = _adminPasswordCache.Load();
         _allowFallbackAdminPassword = _adminConfig is null;
+        _updateHandler = new UpdateBadgeHelper();
+
+        // v1.3.4: put the lock screen up FIRST, before the tray icon, MQTT,
+        // timers and discovery, so a customer never gets a usable desktop while
+        // the client is still starting. ShowOverlay skips this for --maintenance.
+        // The admin password cache is loaded above, so Admin works on it.
+        if (_adminLockBypass)
+        {
+            WindowState = WindowState.Normal;
+            Activate();
+        }
+        else
+        {
+            ShowOverlay(BuildStartupLockedState());
+            await Dispatcher.Yield(DispatcherPriority.Render);
+        }
+
         EnsureTrayIcon();
         var disableOverlay = _config.Debug.DisableLockOverlay;
         DebugModeText.Visibility = disableOverlay ? Visibility.Visible : Visibility.Collapsed;
@@ -95,8 +112,6 @@ public partial class MainWindow : Window
         _countdownWarnings = new CountdownWarningService(
             _config.CountdownWarning,
             new SystemCountdownWarningSoundPlayer());
-
-        _updateHandler = new UpdateBadgeHelper();
 
         _mqtt = new StationMqttClient(_config);
         _adminCommandHandler = new AdminCommandHandler(_mqtt, _config.StationId);
@@ -811,6 +826,7 @@ public partial class MainWindow : Window
     {
         _activeOverlayHiddenToTray = false;
         Show();
+        WindowState = WindowState.Normal;
         Activate();
 
         var sessionState = _sessionTracker.GetCurrentState();

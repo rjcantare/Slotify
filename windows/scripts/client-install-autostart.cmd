@@ -15,16 +15,16 @@ if not exist "%CLIENT_EXE%" (
 )
 
 set "RENTAL_CLIENT_EXE=%CLIENT_EXE%"
-rem Launch ~5 s after logon (was 20 s). The client paints its local lock before
-rem any network wait and retries discovery every 5 s, so launching earlier just
-rem shows the lock sooner; keep a few seconds so the EXE isn't racing a
-rem half-initialized diskless logon (NIC not enumerated, shell still loading).
+rem Launch at logon with NO delay (v1.3.4; was 5 s, before that 20 s). Every
+rem second of delay is a second of usable desktop for the customer. The client
+rem paints its lock before any network work and retries discovery by itself,
+rem so starting during a half-initialized diskless logon is safe.
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$ErrorActionPreference='Stop';" ^
   "$exe=$env:RENTAL_CLIENT_EXE;" ^
   "$action=New-ScheduledTaskAction -Execute $exe -WorkingDirectory (Split-Path -Parent $exe);" ^
   "$trigger=New-ScheduledTaskTrigger -AtLogOn;" ^
-  "$trigger.Delay='PT5S';" ^
+  "$trigger.Delay='PT0S';" ^
   "$settings=New-ScheduledTaskSettingsSet -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries;" ^
   "Register-ScheduledTask -TaskName 'RentalClient' -Action $action -Trigger $trigger -Settings $settings -Description 'Starts the RentalSystem Windows kiosk client at logon with a small crash watchdog.' -Force | Out-Null"
 
