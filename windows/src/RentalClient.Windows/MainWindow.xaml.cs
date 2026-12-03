@@ -917,6 +917,7 @@ public partial class MainWindow : Window
     {
         _adminLockBypass = true;
         HideOverlay();
+        EnsureDesktopShellRunning();
 
         if (_adminWindow is null)
         {
@@ -933,6 +934,51 @@ public partial class MainWindow : Window
         if (!_adminWindow.IsVisible)
             _adminWindow.Show();
         _adminWindow.Activate();
+    }
+
+    // v1.3.4: a shop reported admin mode over a black screen (no desktop,
+    // no taskbar) on a PC with "Replace Explorer" off. If Windows' shell isn't
+    // running in this session (slow diskless logon, or it crashed), start it so
+    // the owner gets the desktop back. Skipped when Slotify is the shell.
+    private void EnsureDesktopShellRunning()
+    {
+        try
+        {
+            var sessionId = System.Diagnostics.Process.GetCurrentProcess().SessionId;
+            var explorerRunning = System.Diagnostics.Process.GetProcessesByName("explorer")
+                .Any(p => p.SessionId == sessionId);
+            if (explorerRunning || IsSlotifyTheShell())
+            {
+                return;
+            }
+
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = System.IO.Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"),
+                UseShellExecute = true
+            });
+        }
+        catch
+        {
+            // Best-effort: admin mode must open even if the shell can't start.
+        }
+    }
+
+    private static bool IsSlotifyTheShell()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                @"Software\Microsoft\Windows NT\CurrentVersion\Winlogon");
+            var shell = key?.GetValue("Shell") as string;
+            return !string.IsNullOrWhiteSpace(shell) &&
+                   shell.Contains("RentalClient", StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private void OnReturnToLockClicked(object? sender, EventArgs e)
