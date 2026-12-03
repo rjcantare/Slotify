@@ -290,41 +290,7 @@ public partial class CoinHistoryWindow : Window
             : r.SecondsCredited;
     }
 
-    private static int? EffectiveAmountPesos(EventLogRecord r)
-    {
-        var amount = r.AmountPesos;
-        if (r.EventType != EventTypes.CoinCredit || string.IsNullOrWhiteSpace(r.Payload))
-        {
-            return amount;
-        }
-
-        try
-        {
-            using var document = JsonDocument.Parse(r.Payload);
-            var root = document.RootElement;
-
-            if (root.TryGetProperty("pulseCount", out var pulseCountElement) &&
-                pulseCountElement.TryGetInt32(out var pulseCount) &&
-                pulseCount > 0)
-            {
-                amount = amount.HasValue ? Math.Max(amount.Value, pulseCount) : pulseCount;
-            }
-
-            if (root.TryGetProperty("pesoAmount", out var pesoAmountElement) &&
-                pesoAmountElement.TryGetInt32(out var payloadPesoAmount) &&
-                payloadPesoAmount > 0)
-            {
-                amount = amount.HasValue ? Math.Max(amount.Value, payloadPesoAmount) : payloadPesoAmount;
-            }
-
-        }
-        catch (JsonException)
-        {
-            // Older/tampered payloads still fall back to the denormalized column.
-        }
-
-        return amount;
-    }
+    private static int? EffectiveAmountPesos(EventLogRecord r) => CoinAmounts.EffectiveAmountPesos(r);
 
     private static int? EffectiveClaimTotalPesos(EventLogRecord r)
     {
