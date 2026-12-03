@@ -247,6 +247,7 @@ tr:last-child td{border-bottom:0}
               <span class="chip">Offline <span class="c">3</span></span>
               <span style="flex:1"></span>
               <span class="chip">PC</span><span class="chip">Tablet</span>
+              <button class="btn sm ghost" title="Alisin ang napiling offline units sa listahan (naiiwan ang history)">Alisin ang offline…</button>
             </div>
             <div class="grid" id="grid"></div>
             <div class="legend">
@@ -313,17 +314,18 @@ tr:last-child td{border-bottom:0}
         <div class="tabs"><span class="on">PC</span><span>Tablet</span><span>Phone</span></div>
         <div class="two">
           <div class="card">
-            <div class="hd"><h3>Unang hulog (locked PC)</h3></div>
-            <div class="field"><label>Minimum na hulog</label><div><input class="num" value="₱5"></div><div class="h">Para ma-unlock ang PC</div></div>
-            <div class="field"><label>Oras sa unang hulog</label><div><input class="num" value="00:30:00"></div><div class="h">₱5 = 30 minuto</div></div>
-            <div class="field"><label>Kada ₱1 pagkatapos</label><div><input class="num" value="00:06:00"></div><div class="h">₱1 = 6 minuto</div></div>
+            <div class="hd"><h3>Unang hulog (naka-lock ang PC)</h3></div>
+            <div class="field"><label>Starter: hanggang</label><div><input class="num" value="₱5"></div><div class="h">Hulog na ganito o mas mababa = starter time</div></div>
+            <div class="field"><label>Starter time</label><div><input class="num" value="00:30:00"></div><div class="h">Oras na makukuha sa starter</div></div>
+            <div class="field"><label>Normal rate simula</label><div><input class="num" value="₱10"></div><div class="h">Dapat mas mataas sa starter</div></div>
+            <div class="field"><label>Kada ₱1 (normal)</label><div><input class="num" value="00:06:00"></div><div class="h">₱1 = 6 minuto</div></div>
             <div class="hd" style="border-top:1px solid var(--line)"><h3>Dagdag oras (habang may session)</h3></div>
-            <div class="field"><label>Kada ₱1</label><div><input class="num" value="00:06:00"></div><div class="h">Pareho sa itaas. Puwedeng iba kung may promo</div></div>
+            <table class="num"><thead><tr><th>Hulog</th><th>₱1</th><th>₱5</th><th>₱10</th><th>₱20</th></tr></thead>
+              <tbody><tr><td><b>Oras</b></td><td><input value="00:06:00" style="width:86px"></td><td><input value="00:30:00" style="width:86px"></td><td><input value="01:00:00" style="width:86px"></td><td><input value="02:00:00" style="width:86px"></td></tr></tbody></table>
           </div>
           <div class="card">
             <div class="hd"><h3>Preview: ganito ang makikita ng customer</h3></div>
             <div class="preview num">
-              <div class="p"><span>₱1</span><b>kulang pa (min ₱5)</b></div>
               <div class="p"><span>₱5</span><b>30 min</b></div>
               <div class="p"><span>₱10</span><b>1 hr</b></div>
               <div class="p"><span>₱20</span><b>2 hr</b></div>
@@ -440,7 +442,9 @@ const sheetTop=`<h2>PC-05 <span class="tag g">Ginagamit</span></h2>
 document.getElementById("sheet-dash").innerHTML=sheetTop+`
  <div class="lbl">Dagdag oras</div>
  <div class="row"><button class="btn">+15m</button><button class="btn">+30m</button><button class="btn pri">+1h</button><button class="btn">+2h</button></div>
- <div class="custom"><input class="num" value="45"><select><option>min</option><option>hr</option></select><button class="btn">Idagdag</button><button class="btn danger">Bawasan</button></div>
+ <div class="lbl">Bawas oras</div>
+ <div class="row" style="grid-template-columns:repeat(3,1fr)"><button class="btn danger">−30m</button><button class="btn danger">−1h</button><button class="btn danger">−2h</button></div>
+ <div class="custom"><input class="num" value="45"><select><option>sec</option><option selected>min</option><option>hr</option></select><button class="btn">Idagdag</button><button class="btn danger">Bawasan</button></div>
  <div class="lbl">Oras</div>
  <div class="stack">
   <button class="btn wide">⇄ Ilipat ang oras sa ibang PC <small>3 puwede</small></button>
@@ -473,8 +477,8 @@ const notes={
  dash:"Dashboard: units are cards, not table rows. Color and label show state at a glance. Click a unit to open its actions on the right. Today's sales and the coin box are always visible.",
  xfer:"Transfer: picked from the PC that has the time. Only PCs that can receive it can be chosen, and each blocked PC shows why. This replaces the old two-row Ctrl-click and the grey button.",
  coins:"Coin History: today's total, sales per hour and per unit, then every coin. Free time from the admin is marked so it doesn't look like sales.",
- rates:"Rates: plain-language fields with a live preview of what customers get per peso.",
- setup:"Check Setup: one summary line, then each check with a plain Taglish fix. Same checks as today's SetupChecker.",
+ rates:"Rates: the same fields as today's Edit Rates (locked starter / normalize-from / per-peso, and the ₱1/₱5/₱10/₱20 add-time table), split per device into tabs, with plain labels and a live preview of what customers get.",
+ setup:"Check Setup: one summary line, then each check with its Taglish fix. Uses today's SetupChecker results and fix text; the rows shown here are examples.",
  sys:"Backup & Updates: same update path as today (one exe, verified). It warns when units still have time.",
  phone:"Optional later: a phone view for the owner. Read-only, PIN with lockout, off by default. Not part of the first makeover."};
 function show(s){document.querySelectorAll(".screen").forEach(e=>e.classList.toggle("on",e.id==="s-"+s));

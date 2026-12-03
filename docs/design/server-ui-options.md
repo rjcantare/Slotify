@@ -103,6 +103,26 @@ Today the owner must Ctrl-click **exactly two** grid rows, and then a button els
 - There is no multi-select puzzle and no unexplained grey button.
 - Drag-and-drop can stay as a shortcut.
 
+### Where each current action goes (nothing is dropped)
+
+| Today | New home |
+|---|---|
+| ±30m / 1h / 2h, custom add/remove (sec/min/hr) | Unit action sheet: "Dagdag oras" / "Bawas oras" chips + custom field. Multi-select still applies to all selected |
+| Clear Time | Action sheet, "I-clear ang oras" (confirm) |
+| Transfer Time (header button, panel button, drag-and-drop) | Action sheet, "Ilipat ang oras" → target picker; drag-and-drop kept |
+| Restart Client / Reboot PC / Shut Down PC | Action sheet, "PC" row (confirm on reboot/shutdown) |
+| Shut Down Idle PCs | Dashboard header button |
+| Remove Offline Stations | Dashboard "Alisin ang offline…" + Check Setup row action |
+| Turn Acceptor LED Off | Health page, coin box card (rare safety action) |
+| Retry (reconnect) | Status pill in the sidebar footer/header: "Reconnect" when offline |
+| "…" open station details, Details expander (DB path, acceptor, sessions) | Action sheet header "Details" link; DB path → Health |
+| Coin History, Transactions, Health | Sidebar pages |
+| Check Setup, Edit Rates, PC & Coin Slot Policy, Tablet Apps / Import / Tablet Admin password | Sidebar pages (Rates keeps every current field: locked starter max ₱, starter time, normalize-from ₱, per-₱ time, and the ₱1/₱5/₱10/₱20 add-time table, per PC/Tablet/Phone) |
+| Updates, Backup Now, Open Backups, backup status | "Backup & Updates" page (+ status in sidebar footer) |
+| Version text, broker status + tooltip | Sidebar brand + footer |
+
+New, display-only (derived from existing data, no schema change): today's sales KPI, "vs kahapon", sales per hour / per unit. These read the existing coin and event tables.
+
 ## 2. Step 0 (shared by every option): pull the engine out of the window
 
 Move the lifecycle and rules out of `MainWindow.xaml.cs` into a UI-free `ServerHost` and view models (in `RentalServer`, or a new `RentalServer.App` project, coordinated with Bantay first):
