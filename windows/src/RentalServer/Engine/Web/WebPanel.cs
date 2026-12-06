@@ -87,6 +87,7 @@ public sealed class WebPanel : IAsyncDisposable
             RatesPage.Map(app, _host, Json);
             PolicyPage.Map(app, _host, Json);
             TransactionsPage.Map(app, _host, Json);
+            TabletPage.Map(app, _host, Json);
 
             // Check Setup page: the same SetupChecker rules as the window.
             app.MapGet("/api/setup", async () =>

@@ -44,7 +44,7 @@
       <div class="sec">Settings</div>
       <a href="#rates" data-view="rates"><svg aria-hidden="true"><use href="#i-tag"/></svg>Rates</a>
       <a href="#policy" data-view="policy"><svg aria-hidden="true"><use href="#i-power"/></svg>PC &amp; coin slot policy</a>
-      <a class="soon"><svg aria-hidden="true"><use href="#i-tablet"/></svg>Tablet apps<small>soon</small></a>
+      <a href="#tablets" data-view="tablets"><svg aria-hidden="true"><use href="#i-tablet"/></svg>Tablet apps</a>
       <div class="sec">Maintenance</div>
       <a href="#setup" data-view="setup"><svg aria-hidden="true"><use href="#i-check"/></svg>Check Setup<span class="nb" id="setupBadge" hidden></span></a>
       <a href="#system" data-view="system"><svg aria-hidden="true"><use href="#i-cloud"/></svg>Backup &amp; updates<span class="nb am dot" id="updateDot" hidden title="May bagong update"></span></a>
@@ -298,6 +298,45 @@
         </div>
       </div>
     </section>
+
+    <section class="view" id="view-tablets" hidden>
+      <div class="top">
+        <div><h1>Tablet apps</h1><div class="sub" id="tabSub">Mga app na puwedeng buksan ng customer sa tablet</div></div>
+        <span class="sp"></span>
+        <button class="btn ghost" type="button" id="tabReset">Ibalik</button>
+        <button class="btn pri" type="button" id="tabSave" disabled>I-save</button>
+      </div>
+      <div class="content">
+        <div class="two">
+          <div class="card">
+            <div class="ch"><h3>Pinapayagang apps</h3><span class="sp"></span><span class="muted small" id="tabCount"></span></div>
+            <div class="tab-list" id="tabList"></div>
+            <form class="tab-add" id="tabAdd">
+              <input class="inp" id="tabAddName" placeholder="Pangalan, hal. Mobile Legends…" aria-label="Pangalan ng app" autocomplete="off">
+              <input class="inp" id="tabAddPkg" placeholder="Package, hal. com.mobile.legends…" aria-label="Android package" autocomplete="off" spellcheck="false">
+              <button class="btn" type="submit">Idagdag</button>
+            </form>
+            <p class="err-box" id="tabErr" role="alert" hidden></p>
+          </div>
+          <div>
+            <div class="card">
+              <div class="ch"><h3>I-import mula sa tablet</h3><span class="sp"></span><span class="muted small" id="impFrom"></span></div>
+              <div class="tab-list" id="impList"></div>
+              <div class="bk-actions"><button class="btn" type="button" id="impAdd" disabled>Idagdag ang napili</button></div>
+            </div>
+            <form class="card tab-pass" id="passForm" novalidate>
+              <div class="ch"><h3>Admin password ng tablet</h3></div>
+              <p class="muted small">Gamit ito para buksan ang maintenance sa tablet. 6 hanggang 64 na character.</p>
+              <input type="text" name="username" autocomplete="username" value="tablet-admin" hidden>
+              <label class="flabel">Bagong password<input class="inp" type="password" id="pass1" autocomplete="new-password" minlength="6" maxlength="64"></label>
+              <label class="flabel">Ulitin<input class="inp" type="password" id="pass2" autocomplete="new-password" minlength="6" maxlength="64"></label>
+              <button class="btn ink" type="submit">Palitan ang password</button>
+              <p class="err-box" id="passErr" role="alert" hidden></p>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -308,5 +347,6 @@
 <script src="rates.js"></script>
 <script src="policy.js"></script>
 <script src="tx.js"></script>
+<script src="tablets.js"></script>
 </body>
 </html>
