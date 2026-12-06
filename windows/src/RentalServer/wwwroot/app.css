@@ -488,3 +488,18 @@ a.btn{text-decoration:none}
 .tab-pass .err-box{margin:12px 18px 0}
 #tabErr{margin:0 18px 16px}
 @media (max-width:600px){.tapp{grid-template-columns:1fr auto auto auto}.tapp select{grid-column:1/-1}}
+/* Parity: remote control, batch, modal */
+.btn[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+:root[data-theme="dark"] .btn[aria-pressed="true"]{background:var(--amber);color:var(--ink);border-color:var(--amber)}
+.sheet .head-multi{background:linear-gradient(150deg,var(--amber-tint),var(--surface) 75%)}
+.confirm.soft{background:var(--surface-2);border-color:var(--line)}
+.wide-btn{width:100%;margin-top:12px}
+.theme-btn.reconnect{color:#FFB38A;border-color:#FF8A5755}
+.modal{border:none;border-radius:18px;padding:0;max-width:420px;width:calc(100% - 32px);background:var(--surface);color:var(--text);box-shadow:0 30px 80px -20px rgba(0,0,0,.5)}
+.modal::backdrop{background:rgba(10,9,16,.55)}
+.modal form{padding:20px}
+.modal h2{margin:0 0 8px;font-size:18px}
+.modal p{margin:0 0 16px;color:var(--muted);font-size:13.5px;line-height:1.45}
+/* Page: Health */
+.hl-n{font-size:20px}
+.hl-ok{color:var(--green)} .hl-bad{color:var(--red)} .hl-warn{color:var(--orange)}

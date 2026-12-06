@@ -213,6 +213,9 @@ public sealed class ServerHost : IAsyncDisposable
     /// <summary>The station whose coin claim window is open, if any.</summary>
     public string? ActiveClaimStationId => _activeClaim?.StationId;
 
+    /// <summary>Recent things the operator should see (acks, auto shutdowns, backups), for every UI.</summary>
+    public RecentActivity Activity { get; } = new();
+
     /// <summary>The latest coin acceptor list.</summary>
     public IReadOnlyList<AcceptorRecord> CurrentAcceptors => _acceptorsSnapshot;
 
@@ -430,13 +433,6 @@ public sealed class ServerHost : IAsyncDisposable
     }
 
     /// <summary>
-    /// The label stored for an admin command, or "Command" for one we no
-    /// longer remember (e.g. after a server restart). Removes it.
-    /// </summary>
-    public string TakeCommandLabel(string requestId) =>
-        _pendingCommandLabels.TryRemove(requestId, out var label) ? label : "Command";
-
-    /// <summary>
     /// After the operator turns an acceptor's LED off by hand, stop treating
     /// its claim as open (same as the window did before the host existed).
     /// </summary>
@@ -628,10 +624,38 @@ public sealed class ServerHost : IAsyncDisposable
             return Task.CompletedTask;
         }
 
-        // The UI looks the label up (TakeCommandLabel) on its own thread, so
-        // it runs after the click handler has stored it, as it did before.
-        CommandAcknowledged?.Invoke(this, new CommandAckReport(stationId, message.RequestId, message.Result, message.Detail));
+        _ = ReportAckAsync(stationId, message);
         return Task.CompletedTask;
+    }
+
+    // A fast LAN ack can arrive before the sender (window or web panel) has
+    // stored the command's label right after publishing. Wait up to ~1 s for
+    // it, then fall back to "Command" (e.g. after a server restart).
+    private async Task ReportAckAsync(string stationId, AdminCommandAckMessage message)
+    {
+        string? label = null;
+        for (var i = 0; i < 20 && label is null; i++)
+        {
+            if (_pendingCommandLabels.TryRemove(message.RequestId, out var known))
+            {
+                label = known;
+                break;
+            }
+
+            try { await Task.Delay(50, _shutdown.Token); } catch (OperationCanceledException) { return; }
+        }
+
+        label ??= "Command";
+        var (text, isError) = message.Result switch
+        {
+            "rejected" => ($"{label}: {stationId} rejected the command — " +
+                           $"{(string.IsNullOrWhiteSpace(message.Detail) ? "no reason given" : message.Detail)}.", true),
+            "acknowledged" or "completed" => ($"{label}: {stationId} acknowledged the command.", false),
+            _ => ($"{label}: {stationId} responded ({message.Result}).", false)
+        };
+
+        Activity.Add(!isError, text);
+        CommandAcknowledged?.Invoke(this, new CommandAckReport(stationId, label, message.Result, message.Detail, text, isError));
     }
 
     // ---------- Background loops ----------
@@ -698,6 +722,7 @@ public sealed class ServerHost : IAsyncDisposable
 
         if (sent.Count > 0)
         {
+            Activity.Add(true, $"Auto Idle Shutdown: sent to {string.Join(", ", sent)}.");
             AutoIdleShutdownSent?.Invoke(this, sent);
         }
     }
@@ -767,6 +792,12 @@ public sealed class ServerHost : IAsyncDisposable
         }
 
         LastBackupText = DescribeBackup(report) ?? LastBackupText;
+        if (report.State is BackupState.Completed or BackupState.Failed)
+        {
+            Activity.Add(report.State == BackupState.Completed,
+                report.State == BackupState.Completed ? "Tapos ang backup." : $"Hindi natapos ang backup: {report.Error}");
+        }
+
         BackupStatusChanged?.Invoke(this, report);
         return report;
     }
@@ -829,7 +860,7 @@ public sealed class ServerHost : IAsyncDisposable
     };
 }
 
-public sealed record CommandAckReport(string StationId, string RequestId, string? Result, string? Detail);
+public sealed record CommandAckReport(string StationId, string Label, string? Result, string? Detail, string Message, bool IsError);
 
 public enum BackupState { Running, Completed, Failed, Cancelled, Busy, AlreadyDoneToday }
 

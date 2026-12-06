@@ -135,6 +135,188 @@ public sealed class StationActions
         };
     }
 
+    // ---------- Several units at once (the window's Ctrl-click) ----------
+
+    public Task<ActionResult> AddTimeManyAsync(IReadOnlyList<string> ids, int seconds, CancellationToken ct) =>
+        ManyAsync(ids, id => AddTimeAsync(id, seconds, ct), $"Dagdag {Duration(seconds)}");
+
+    public Task<ActionResult> RemoveTimeManyAsync(IReadOnlyList<string> ids, int seconds, CancellationToken ct) =>
+        ManyAsync(ids, id => RemoveTimeAsync(id, seconds, ct), $"Bawas {Duration(seconds)}");
+
+    public Task<ActionResult> ClearTimeManyAsync(IReadOnlyList<string> ids, CancellationToken ct) =>
+        ManyAsync(ids, id => ClearTimeAsync(id, ct), "I-clear ang oras");
+
+    private static async Task<ActionResult> ManyAsync(IReadOnlyList<string> ids, Func<string, Task<ActionResult>> one, string label)
+    {
+        if (ids.Count == 0) return new ActionResult(false, "Walang napiling unit.");
+        if (ids.Count == 1) return await one(ids[0]);
+
+        var done = new List<string>();
+        var skipped = new List<string>();
+        foreach (var id in ids)
+        {
+            var r = await one(id);
+            (r.Ok ? done : skipped).Add(id);
+        }
+
+        return new ActionResult(done.Count > 0,
+            $"{label}: {done.Count} unit" + (done.Count > 0 ? $" ({string.Join(", ", done)})" : string.Empty) +
+            (skipped.Count > 0 ? $". Hindi nagawa sa: {string.Join(", ", skipped)}." : "."));
+    }
+
+    // ---------- Remote control (same commands and audit as the window) ----------
+
+    public Task<ActionResult> RestartClientAsync(IReadOnlyList<string> ids, CancellationToken ct) =>
+        CommandAsync(ids, pcOnly: false, "Restart Client", (id, t) => _host.AdminCommands.RestartClientAsync(id, "operator restart", t), ct);
+
+    public Task<ActionResult> RebootPcAsync(IReadOnlyList<string> ids, CancellationToken ct) =>
+        CommandAsync(ids, pcOnly: true, "Reboot PC", (id, t) => _host.AdminCommands.RebootPcAsync(id, "operator reboot", t), ct);
+
+    public Task<ActionResult> ShutdownPcAsync(IReadOnlyList<string> ids, CancellationToken ct) =>
+        CommandAsync(ids, pcOnly: true, "Shut Down PC", (id, t) => _host.AdminCommands.ShutdownPcAsync(id, "operator shutdown", t), ct);
+
+    /// <summary>Shuts down every online Windows PC that is locked / has no time.</summary>
+    public Task<ActionResult> ShutdownIdlePcsAsync(CancellationToken ct)
+    {
+        var idle = IdlePcIds();
+        return idle.Count == 0
+            ? Task.FromResult(new ActionResult(false, "Walang naka-lock na PC na online."))
+            : CommandAsync(idle, pcOnly: true, "Shut Down Idle PCs",
+                (id, t) => _host.AdminCommands.ShutdownPcAsync(id, "operator shutdown idle pcs", t), ct);
+    }
+
+    /// <summary>Online PCs with no time: the ones "Patayin ang idle PCs" would shut down.</summary>
+    public IReadOnlyList<string> IdlePcIds() =>
+        _host.CurrentStations
+            .Where(s => s.IsOnline && Same(s.DeviceType, "pc") &&
+                        (_host.Sessions.GetLiveRemainingSeconds(s.StationId) ?? 0) <= 0)
+            .Select(s => s.StationId)
+            .ToList();
+
+    private async Task<ActionResult> CommandAsync(
+        IReadOnlyList<string> ids,
+        bool pcOnly,
+        string label,
+        Func<string, CancellationToken, Task<RentalServer.Core.Admin.AdminCommandResult>> send,
+        CancellationToken ct)
+    {
+        var stations = ids.Select(Find).ToList();
+        if (stations.Count == 0 || stations.Any(s => s is null))
+        {
+            return new ActionResult(false, "Wala na ang unit sa listahan.");
+        }
+
+        if (stations.Any(s => !s!.IsOnline))
+        {
+            return new ActionResult(false, $"{label}: may offline sa napili. Online lang ang puwede.");
+        }
+
+        if (pcOnly && stations.Any(s => !Same(s!.DeviceType, "pc")))
+        {
+            return new ActionResult(false, $"{label}: para lang sa Windows PC.");
+        }
+
+        var sent = new List<string>();
+        var skipped = new List<string>();
+        foreach (var s in stations)
+        {
+            var result = await send(s!.StationId, ct);
+            if (result.Status == RentalServer.Core.Admin.AdminCommandStatus.Published)
+            {
+                sent.Add(s.StationId);
+                _host.TrackCommand(result.RequestId, label);
+            }
+            else
+            {
+                skipped.Add($"{s.StationId} ({result.Status})");
+            }
+        }
+
+        return new ActionResult(sent.Count > 0,
+            $"{label}: naipadala sa {string.Join(", ", sent)}." +
+            (skipped.Count > 0 ? $" Hindi naipadala: {string.Join(", ", skipped)}." : string.Empty) +
+            (sent.Count > 0 ? " Hinihintay ang sagot ng unit…" : string.Empty));
+    }
+
+    // ---------- Other unit actions ----------
+
+    /// <summary>Hides offline units from the list. Their sessions and coin history are kept.</summary>
+    public async Task<ActionResult> RemoveOfflineAsync(IReadOnlyList<string> ids, CancellationToken ct)
+    {
+        var stations = ids.Select(Find).Where(s => s is not null).ToList();
+        if (stations.Count == 0) return new ActionResult(false, "Walang napiling unit.");
+        var online = stations.Where(s => s!.IsOnline).Select(s => s!.StationId).ToList();
+        if (online.Count > 0) return new ActionResult(false, $"Online pa: {string.Join(", ", online)}. Offline lang ang puwedeng alisin.");
+
+        var removed = 0;
+        foreach (var s in stations)
+        {
+            removed += await _host.Stations.HideOfflineAsync(s!.StationId, ct);
+        }
+
+        await _host.StationRegistry.RefreshAsync(ct);
+        return removed == 0
+            ? new ActionResult(false, "Walang naalis.")
+            : new ActionResult(true, $"Naalis ang {removed} offline na unit sa listahan. Naiwan ang history nila.");
+    }
+
+    /// <summary>
+    /// Opens maintenance on a tablet (MQTT admin-open). For a PC this starts
+    /// the client on THIS server PC with --maintenance, like the window does.
+    /// </summary>
+    public async Task<ActionResult> OpenAsAdminAsync(string stationId, CancellationToken ct)
+    {
+        if (Find(stationId) is not { } station) return Unknown(stationId);
+        if (!station.IsOnline) return new ActionResult(false, $"Offline ang {station.StationId}.");
+
+        if (Same(station.DeviceType, "tab"))
+        {
+            if (!_host.Mqtt.IsConnected) return new ActionResult(false, "Hindi naka-connect ang broker.");
+            var message = new MQTTnet.MqttApplicationMessageBuilder()
+                .WithTopic(RentalShared.Mqtt.MqttTopics.StationAdminOpen(station.StationId))
+                .WithPayload("{}")
+                .WithQualityOfServiceLevel(MQTTnet.Protocol.MqttQualityOfServiceLevel.AtLeastOnce)
+                .WithRetainFlag(false)
+                .Build();
+            await _host.Mqtt.PublishRawAsync(message);
+            return new ActionResult(true, $"Binuksan ang maintenance sa {station.StationId}.");
+        }
+
+        var clientPath = System.IO.Path.Combine(
+            AppContext.BaseDirectory.Replace("RentalServer", "RentalClient.Windows"),
+            "RentalClient.Windows.exe");
+        if (!System.IO.File.Exists(clientPath))
+        {
+            return new ActionResult(false, $"Walang RentalClient sa {clientPath}.");
+        }
+
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = clientPath,
+            Arguments = "--maintenance",
+            WorkingDirectory = System.IO.Path.GetDirectoryName(clientPath),
+            WindowStyle = System.Diagnostics.ProcessWindowStyle.Normal
+        });
+        return new ActionResult(true, "Binuksan ang Slotify client sa maintenance mode sa server PC.");
+    }
+
+    /// <summary>Rare safety action: LED off on the online coin acceptor. Customer time is not touched.</summary>
+    public async Task<ActionResult> AcceptorLedOffAsync(CancellationToken ct)
+    {
+        var acceptor = _host.CurrentAcceptors.FirstOrDefault(a => a.IsOnline);
+        if (acceptor is null) return new ActionResult(false, "Offline ang coin box. Hindi naipadala ang LED off.");
+
+        var pending = await _host.Claims.GetPendingForAcceptorAsync(acceptor.AcceptorId, ct);
+        await _host.Mqtt.PublishLedAsync(
+            acceptor.AcceptorId,
+            new RentalShared.Mqtt.LedCommandMessage { State = "off", ClaimId = pending?.ClaimId ?? "manual-off" },
+            ct);
+        _host.ForgetActiveClaimForAcceptor(acceptor.AcceptorId);
+        return new ActionResult(true, pending is null
+            ? $"Pinatay ang LED ng {acceptor.AcceptorId}."
+            : $"Pinatay ang LED ng {acceptor.AcceptorId}. Mag-e-expire pa rin ang bukas na claim gaya ng dati.");
+    }
+
     // ---------- helpers ----------
 
     private IReadOnlyList<TransferCandidate> Candidates()

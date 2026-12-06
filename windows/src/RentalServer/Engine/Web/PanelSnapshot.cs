@@ -4,7 +4,7 @@ using static RentalServer.Engine.ServerEnvironment;
 namespace RentalServer.Engine.Web;
 
 /// <summary>Everything the web panel's dashboard shows, in one JSON object.</summary>
-public sealed record PanelSnapshot(PanelServer Server, PanelKpis Kpis, IReadOnlyList<PanelUnit> Units);
+public sealed record PanelSnapshot(PanelServer Server, PanelKpis Kpis, IReadOnlyList<PanelUnit> Units, IReadOnlyList<ActivityItem> Activity, int IdlePcs);
 
 public sealed record PanelServer(
     bool BrokerConnected,
@@ -93,7 +93,9 @@ public sealed class PanelSnapshotBuilder
                 units.Count(u => u.State == "free"),
                 units.Count(u => u.State == "off"),
                 units.Count(u => u.State == "low")),
-            units);
+            units,
+            _host.Activity.Latest(10),
+            units.Count(u => u.Type == "pc" && u.State == "free"));
     }
 
     /// <summary>Same rules the dashboard colours use. Public for tests and reuse.</summary>

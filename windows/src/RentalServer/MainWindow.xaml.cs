@@ -218,7 +218,8 @@ public partial class MainWindow : Window
                 _pendingCreditsRepository,
                 _eventLogRepository,
                 _mqtt,
-                _databasePath) { Owner = this };
+                _databasePath,
+                () => RentalServer.Engine.Diagnostics.ExportAsync(_host, _host.ShutdownToken)) { Owner = this };
             window.Show();
         }
         catch (Exception ex)
@@ -1362,28 +1363,8 @@ public partial class MainWindow : Window
     // confirms the station actually received the command, rather than leaving
     // it at "sent". For reboot/shutdown the client acks before it tears down,
     // so this typically lands a moment before the station drops offline.
-    // The host parses the ack; the label is looked up here on the UI thread,
-    // so it runs after the click handler stored it (same order as before).
-    private void ShowCommandAck(CommandAckReport ack)
-    {
-        var label = _host.TakeCommandLabel(ack.RequestId);
-        switch (ack.Result)
-        {
-            case "rejected":
-                var why = string.IsNullOrWhiteSpace(ack.Detail) ? "no reason given" : ack.Detail;
-                SetAddTimeStatus($"{label}: {ack.StationId} rejected the command — {why}.", isError: true);
-                break;
-
-            case "acknowledged":
-            case "completed":
-                SetAddTimeStatus($"{label}: {ack.StationId} acknowledged the command.", isError: false);
-                break;
-
-            default:
-                SetAddTimeStatus($"{label}: {ack.StationId} responded ({ack.Result}).", isError: false);
-                break;
-        }
-    }
+    // The host builds the ack text (label, result) for every UI; the window shows it.
+    private void ShowCommandAck(CommandAckReport ack) => SetAddTimeStatus(ack.Message, ack.IsError);
 
     private StationGridRow? SelectedOnlineStationOrFail()
     {

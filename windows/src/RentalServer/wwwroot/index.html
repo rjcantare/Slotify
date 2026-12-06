@@ -48,10 +48,12 @@
       <div class="sec">Maintenance</div>
       <a href="#setup" data-view="setup"><svg aria-hidden="true"><use href="#i-check"/></svg>Check Setup<span class="nb" id="setupBadge" hidden></span></a>
       <a href="#system" data-view="system"><svg aria-hidden="true"><use href="#i-cloud"/></svg>Backup &amp; updates<span class="nb am dot" id="updateDot" hidden title="May bagong update"></span></a>
+      <a href="#health" data-view="health"><svg aria-hidden="true"><use href="#i-check"/></svg>Health</a>
     </nav>
     <div class="status">
       <div class="l"><span class="live" id="liveDot"></span><span id="serverState">Kumokonekta…</span></div>
       <div class="m" id="serverMeta">&nbsp;</div>
+      <button class="theme-btn reconnect" id="reconnectBtn" type="button" hidden>↻ Kumonekta ulit sa broker</button>
       <button class="theme-btn" id="themeBtn" type="button">☾ Dark mode</button>
     </div>
   </aside>
@@ -63,6 +65,8 @@
       <div><h1 id="greeting">Mga Unit</h1><div class="sub" id="subline">&nbsp;</div></div>
       <span class="sp"></span>
       <span class="pill" id="coinPill"><span class="live"></span><span id="coinText">Coin box</span></span>
+      <button class="btn sm" type="button" id="pickBtn" aria-pressed="false">Pumili ng marami</button>
+      <button class="btn sm" type="button" id="idleBtn">⏻ Patayin ang idle PCs</button>
     </div>
     <div class="content">
       <div class="kpis">
@@ -337,9 +341,38 @@
         </div>
       </div>
     </section>
+
+    <section class="view" id="view-health" hidden>
+      <div class="top">
+        <div><h1>Health</h1><div class="sub" id="hlSub">Kalagayan ng broker, coin box, database at mga unit</div></div>
+        <span class="sp"></span>
+        <button class="btn sm" type="button" id="hlRefresh">I-refresh</button>
+        <button class="btn sm" type="button" id="hlExport">Export diagnostics</button>
+      </div>
+      <div class="content">
+        <div class="kpis hl-kpis">
+          <div class="kpi"><div class="l">MQTT broker</div><div class="n hl-n" id="hlBroker">—</div><div class="s"><button class="btn sm" type="button" id="hlReconnect">Kumonekta ulit</button></div></div>
+          <div class="kpi"><div class="l">Coin box</div><div class="n hl-n" id="hlAcceptor">—</div><div class="s" id="hlAcceptorSub">&nbsp;</div></div>
+          <div class="kpi"><div class="l">Database</div><div class="n hl-n" id="hlDb">—</div><div class="s" id="hlDbSub">&nbsp;</div></div>
+          <div class="kpi"><div class="l">Credits na hinihintay</div><div class="n hl-n" id="hlPending">—</div><div class="s">hindi pa sumasagot ang unit</div></div>
+        </div>
+        <div class="card">
+          <div class="ch"><h3>Mga unit</h3><span class="sp"></span>
+            <button class="btn sm danger" type="button" id="hlLedOff" title="Para lang kung naiwang bukas ang ilaw ng coin slot. Hindi ginagalaw ang oras ng customer.">Patayin ang LED ng coin slot</button></div>
+          <table><thead><tr><th>Unit</th><th>Uri</th><th>Online</th><th>Bersyon</th><th>Session</th><th class="r">Natitira</th></tr></thead><tbody id="hlRows"></tbody></table>
+        </div>
+      </div>
+    </section>
   </main>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<dialog class="modal" id="confirmDlg" aria-labelledby="confirmTitle">
+  <form method="dialog">
+    <h2 id="confirmTitle"></h2>
+    <p id="confirmText"></p>
+    <div class="confirm-row"><button class="btn ghost" value="no">Huwag</button><button class="btn danger fill" value="yes" id="confirmOk">Oo</button></div>
+  </form>
+</dialog>
 <script src="app.js"></script>
 <script src="coins.js"></script>
 <script src="setup.js"></script>
@@ -348,5 +381,6 @@
 <script src="policy.js"></script>
 <script src="tx.js"></script>
 <script src="tablets.js"></script>
+<script src="health.js"></script>
 </body>
 </html>

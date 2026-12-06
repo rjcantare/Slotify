@@ -78,11 +78,22 @@
 
   function unitCard(u) {
     var st = STATE[u.state] || STATE.off;
-    var b = el("button", "unit u-" + u.state + (u.type === "tab" ? " u-tab" : "") + (u.id === selected ? " sel" : ""));
+    var isSel = u.id === selected || picked.indexOf(u.id) >= 0;
+    var b = el("button", "unit u-" + u.state + (u.type === "tab" ? " u-tab" : "") + (isSel ? " sel" : ""));
     b.type = "button";
-    b.setAttribute("aria-pressed", u.id === selected ? "true" : "false");
+    b.setAttribute("aria-pressed", isSel ? "true" : "false");
     b.dataset.id = u.id;
-    b.addEventListener("click", function () { if (selected !== u.id) { sheetMode = "actions"; transferPick = null; } selected = u.id; render(); });
+    b.addEventListener("click", function (ev) {
+      // Ctrl/Shift-click (or "Pumili ng marami" on touch) picks several units,
+      // like Ctrl-click in the old window.
+      if (ev.ctrlKey || ev.metaKey || ev.shiftKey || pickMode) togglePick(u.id);
+      else {
+        picked = [];
+        if (selected !== u.id) { sheetMode = "actions"; transferPick = null; }
+        selected = u.id;
+      }
+      render();
+    });
 
     var hd = el("div", "hd");
     var dev = el("span", "dev"); dev.appendChild(icon(u.type === "pc" ? "i-pc" : u.type === "tab" ? "i-tablet" : "i-phone"));
@@ -118,10 +129,109 @@
   // Built once per (unit, mode, state); each tick only refreshes the numbers,
   // so typing in the amount box or picking a target isn't wiped every second.
 
-  var sheetMode = "actions";   // "actions" | "transfer" | "clear"
+  var sheetMode = "actions";   // "actions" | "transfer" | "clear" | "confirm"
   var sheetKey = "";
   var busy = false;
   var transferPick = null;
+  var picked = [];             // several units picked (2+ means batch mode)
+  var pickMode = false;        // touch-friendly "Pumili ng marami"
+  var pending = null;          // { title, text, ok, danger, run } for sheetMode "confirm"
+
+  function togglePick(id) {
+    if (!picked.length && selected) picked = [selected];
+    var i = picked.indexOf(id);
+    if (i >= 0) picked.splice(i, 1); else picked.push(id);
+    sheetMode = "actions"; transferPick = null;
+    if (picked.length === 1) { selected = picked[0]; picked = []; }
+    else if (!picked.length) selected = null;
+  }
+
+  function ask(title, text, okLabel, danger, runFn) {
+    pending = { title: title, text: text, ok: okLabel, danger: danger, run: runFn };
+    sheetMode = "confirm"; sheetKey = ""; render();
+  }
+
+  function buildConfirm(bd) {
+    var box = el("div", "confirm" + (pending.danger ? "" : " soft"));
+    box.appendChild(el("b", null, pending.title));
+    box.appendChild(el("p", null, pending.text));
+    var row = el("div", "confirm-row");
+    row.appendChild(btn("ghost", "Huwag", function () { sheetMode = "actions"; pending = null; sheetKey = ""; render(); }));
+    var p = pending;
+    row.appendChild(btn(p.danger ? "danger fill" : "pri", p.ok, function () {
+      run(p.run(), function () { sheetMode = "actions"; pending = null; });
+    }));
+    box.appendChild(row);
+    bd.appendChild(box);
+  }
+
+  // Restart / reboot / shut down / open as admin, for one unit or several.
+  function controlButtons(bd, ids, units) {
+    var allOnline = units.every(function (u) { return u.state !== "off"; });
+    var allPc = units.every(function (u) { return u.type === "pc"; });
+    var names = units.map(function (u) { return u.name; }).join(", ");
+    if (!allOnline) return;
+    bd.appendChild(el("div", "lbl", units.length > 1 ? "Remote" : (allPc ? "PC" : "Unit")));
+    var mini = el("div", "mini");
+    mini.appendChild(btn("", "↻ Restart app", function () {
+      ask("I-restart ang Slotify app sa " + names + "?", "Saglit na mapuputol ang session habang kumokonekta ulit ang app.", "Oo, i-restart", false,
+        function () { return api("/api/units/command", { ids: ids, op: "restart" }); });
+    }));
+    mini.appendChild(btn("danger", "Reboot", function () {
+      ask("I-reboot ang " + names + "?", "Magre-restart ang Windows pagkalipas ng 5 segundo. Mapuputol ang may oras.", "Oo, i-reboot", true,
+        function () { return api("/api/units/command", { ids: ids, op: "reboot" }); });
+    }, !allPc));
+    mini.appendChild(btn("danger", "Shut down", function () {
+      ask("I-shut down ang " + names + "?", "Mamamatay ang PC pagkalipas ng 5 segundo. Mapuputol ang may oras.", "Oo, i-shut down", true,
+        function () { return api("/api/units/command", { ids: ids, op: "shutdown" }); });
+    }, !allPc));
+    bd.appendChild(mini);
+    if (units.length === 1) {
+      var u = units[0];
+      bd.appendChild(actBtn("t-violet", "Buksan bilang admin",
+        u.type === "tab" ? "Maintenance mode sa tablet" : "Bubuksan ang client sa server PC (maintenance)",
+        function () { run(api("/api/units/" + encodeURIComponent(u.id) + "/open-admin")); }, false));
+    }
+  }
+
+  function buildMulti(bd, units) {
+    var ids = units.map(function (u) { return u.id; });
+    var online = units.filter(function (u) { return u.state !== "off"; });
+    var withTime = units.filter(function (u) { return u.state === "use" || u.state === "low"; });
+    if (online.length) {
+      bd.appendChild(el("div", "lbl", "Dagdag oras sa lahat"));
+      var addRow = el("div", "row");
+      [["+15m", 900], ["+30m", 1800], ["+1h", 3600], ["+2h", 7200]].forEach(function (it) {
+        addRow.appendChild(btn("add", it[0], function () { run(api("/api/units/batch", { ids: ids, op: "add", seconds: it[1] })); }));
+      });
+      bd.appendChild(addRow);
+      bd.appendChild(el("div", "lbl", "Bawas oras sa lahat"));
+      var subRow = el("div", "row row3");
+      [["−30m", 1800], ["−1h", 3600], ["−2h", 7200]].forEach(function (it) {
+        subRow.appendChild(btn("sub", it[0], function () { run(api("/api/units/batch", { ids: ids, op: "remove", seconds: it[1] })); }));
+      });
+      bd.appendChild(subRow);
+    }
+    if (withTime.length) {
+      bd.appendChild(el("div", "lbl", "Oras"));
+      bd.appendChild(actBtn("t-red", "I-clear ang oras ng " + withTime.length + " unit", "Magla-lock silang lahat", function () {
+        ask("I-clear ang oras ng " + withTime.map(function (u) { return u.name; }).join(", ") + "?",
+          "Mawawala ang natitirang oras at magla-lock agad.", "Oo, i-clear", true,
+          function () { return api("/api/units/batch", { ids: withTime.map(function (u) { return u.id; }), op: "clear" }); });
+      }, false));
+    }
+    controlButtons(bd, ids, units);
+    if (!online.length) {
+      bd.appendChild(el("div", "lbl", "Offline"));
+      bd.appendChild(actBtn("t-slate", "Alisin sa listahan", "Naiiwan ang history nila", function () {
+        ask("Alisin ang " + units.length + " offline na unit sa listahan?", "Naiiwan ang session at coin history. Babalik sila pag nag-online ulit.", "Oo, alisin", true,
+          function () { return api("/api/units/remove-offline", { ids: ids }); });
+      }, false));
+    } else if (online.length < units.length) {
+      bd.appendChild(el("p", "hint-box", "May offline sa napili. Hindi kasama ang mga offline sa remote control."));
+    }
+    bd.appendChild(btn("ghost wide-btn", "Tapos na, isa-isa na lang", function () { picked = []; pickMode = false; render(); }));
+  }
 
   function api(path, body) {
     return fetch(path, {
@@ -191,6 +301,10 @@
     var id = u.id;
     if (u.state === "off") {
       bd.appendChild(el("p", "hint-box", "Offline ang unit na ito. Buksan muna ang PC o tablet para magamit ang mga button."));
+      bd.appendChild(actBtn("t-slate", "Alisin sa listahan", "Naiiwan ang session at coin history", function () {
+        ask("Alisin ang " + u.name + " sa listahan?", "Naiiwan ang session at coin history. Babalik ito pag nag-online ulit.", "Oo, alisin", true,
+          function () { return api("/api/units/remove-offline", { ids: [id] }); });
+      }, false));
       return;
     }
     bd.appendChild(el("div", "lbl", "Dagdag oras"));
@@ -220,6 +334,7 @@
     var hasTime = u.state === "use" || u.state === "low";
     bd.appendChild(actBtn("t-red", "I-clear ang oras", "Magla-lock ang unit",
       function () { sheetMode = "clear"; sheetKey = ""; render(); }, !hasTime));
+    controlButtons(bd, [id], [u]);
   }
 
   function actBtn(tone, title, sub, onClick, disabled) {
@@ -297,6 +412,26 @@
 
   function renderSheet(units) {
     var sheet = $("sheet");
+    // Batch mode: 2+ units picked with Ctrl/Shift-click or "Pumili ng marami".
+    picked = picked.filter(function (id) { return units.some(function (x) { return x.id === id; }); });
+    if (picked.length > 1) {
+      var many = units.filter(function (x) { return picked.indexOf(x.id) >= 0; });
+      var mkey = ["multi", picked.join(","), many.map(function (x) { return x.state; }).join(","), sheetMode, busy].join("|");
+      if (mkey === sheetKey) return;
+      sheetKey = mkey;
+      sheet.textContent = "";
+      var mh = el("div", "head head-multi");
+      var mi = el("div");
+      mi.appendChild(el("h2", null, many.length + " unit ang napili"));
+      mi.appendChild(el("div", "meta", many.map(function (x) { return x.name; }).join(", ")));
+      mh.appendChild(mi);
+      sheet.appendChild(mh);
+      var mbd = el("div", "bd");
+      if (sheetMode === "confirm" && pending) buildConfirm(mbd); else { sheetMode = "actions"; buildMulti(mbd, many); }
+      sheet.appendChild(mbd);
+      return;
+    }
+
     var u = units.filter(function (x) { return x.id === selected; })[0];
     var key = u ? [u.id, u.state, sheetMode, busy, transferPick].join("|") : "none";
     if (key === sheetKey) {
@@ -314,7 +449,8 @@
     }
     sheet.appendChild(sheetHead(u));
     var bd = el("div", "bd");
-    if (sheetMode === "clear" && (u.state === "use" || u.state === "low")) buildClear(bd, u);
+    if (sheetMode === "confirm" && pending) buildConfirm(bd);
+    else if (sheetMode === "clear" && (u.state === "use" || u.state === "low")) buildClear(bd, u);
     else if (sheetMode === "transfer" && u.type === "pc" && (u.state === "use" || u.state === "low")) buildTransfer(bd, u);
     else { sheetMode = "actions"; buildActions(bd, u); }
     sheet.appendChild(bd);
@@ -333,6 +469,10 @@
     $("serverMeta").textContent = (s.server.lanIp || "") + (s.server.backup ? "  ·  Backup: " + s.server.backup : "");
     $("coinText").textContent = s.server.coinBox === "online" ? "Coin box online"
       : s.server.coinBox === "offline" ? "Coin box offline" : "Walang coin box";
+    $("reconnectBtn").hidden = s.server.brokerConnected;
+    $("idleBtn").disabled = !s.idlePcs || busy;
+    $("idleBtn").textContent = "⏻ Patayin ang idle PCs" + (s.idlePcs ? " (" + s.idlePcs + ")" : "");
+    showNewActivity(s.activity);
 
     // KPIs
     $("kSales").textContent = peso.format(k.salesTodayPesos);
@@ -396,6 +536,56 @@
   }
   wireSeg("stateFilter", "data-f", function (v) { stateFilter = v; });
   wireSeg("typeFilter", "data-t", function (v) { typeFilter = v; });
+
+  // ---------- Header: several units, idle PCs, reconnect ----------
+
+  function confirmModal(title, text, okLabel) {
+    var d = $("confirmDlg");
+    $("confirmTitle").textContent = title;
+    $("confirmText").textContent = text;
+    $("confirmOk").textContent = okLabel;
+    return new Promise(function (resolve) {
+      d.addEventListener("close", function onClose() { d.removeEventListener("close", onClose); resolve(d.returnValue === "yes"); });
+      d.returnValue = "";
+      d.showModal();
+    });
+  }
+
+  $("pickBtn").addEventListener("click", function () {
+    pickMode = !pickMode;
+    if (!pickMode && picked.length < 2) picked = [];
+    this.setAttribute("aria-pressed", pickMode ? "true" : "false");
+    this.textContent = pickMode ? "Pumipili… (pindutin ang mga unit)" : "Pumili ng marami";
+    sheetKey = ""; render();
+  });
+
+  $("idleBtn").addEventListener("click", function () {
+    var n = last ? last.idlePcs : 0;
+    confirmModal("I-shut down ang " + n + " naka-lock na PC?",
+      "Lahat ng online na PC na walang oras ay mamamatay pagkalipas ng 5 segundo. Hindi kasama ang tablets, phones at may oras.",
+      "Oo, i-shut down").then(function (yes) {
+      if (yes) run(api("/api/units/shutdown-idle"));
+    });
+  });
+
+  $("reconnectBtn").addEventListener("click", function () {
+    var b = this; b.disabled = true;
+    api("/api/reconnect").then(function (res) { toast(res.ok, res.message); })
+      .catch(function (e) { toast(false, e.message); })
+      .then(function () { b.disabled = false; });
+  });
+
+  // New items in the host's activity list (command acks, auto shutdowns,
+  // backups) show as a toast; the first snapshot only sets the baseline.
+  var lastActivityId = null;
+  function showNewActivity(items) {
+    if (!items || !items.length) { if (lastActivityId === null) lastActivityId = 0; return; }
+    var newest = items[items.length - 1];
+    if (lastActivityId === null) { lastActivityId = newest.id; return; }
+    var fresh = items.filter(function (a) { return a.id > lastActivityId; });
+    lastActivityId = newest.id;
+    if (fresh.length) { var a = fresh[fresh.length - 1]; toast(a.ok, a.message); }
+  }
 
   // ---------- Theme ----------
 

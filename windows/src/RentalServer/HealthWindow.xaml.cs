@@ -26,6 +26,7 @@ public partial class HealthWindow : Window
     private readonly EventLogRepository _eventLogRepo;
     private readonly RentalServerMqttService _mqtt;
     private readonly string _databasePath;
+    private readonly Func<Task<string>> _exportDiagnostics;
     private readonly ObservableCollection<StationHealthRow> _rows = new();
 
     public HealthWindow(
@@ -36,7 +37,8 @@ public partial class HealthWindow : Window
         PendingCreditsRepository pendingCreditsRepo,
         EventLogRepository eventLogRepo,
         RentalServerMqttService mqtt,
-        string databasePath)
+        string databasePath,
+        Func<Task<string>> exportDiagnostics)
     {
         InitializeComponent();
         _acceptorRepo = acceptorRepo;
@@ -47,6 +49,7 @@ public partial class HealthWindow : Window
         _eventLogRepo = eventLogRepo;
         _mqtt = mqtt;
         _databasePath = databasePath;
+        _exportDiagnostics = exportDiagnostics;
         StationHealthGrid.ItemsSource = _rows;
         Loaded += async (_, _) => await RefreshAsync();
     }
@@ -63,44 +66,10 @@ public partial class HealthWindow : Window
 
     private async void OnExportDiagnosticsClicked(object sender, RoutedEventArgs e)
     {
+        // The zip is built by Engine/Diagnostics (shared with the web panel).
         try
         {
-            var dir = Path.GetDirectoryName(_databasePath)!;
-            var ts = DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss");
-            var zipPath = Path.Combine(dir, $"diagnostics-{ts}.zip");
-
-            using var zip = ZipFile.Open(zipPath, ZipArchiveMode.Create);
-
-            // Database snapshot
-            if (File.Exists(_databasePath))
-            {
-                var tmp = Path.GetTempFileName();
-                File.Copy(_databasePath, tmp, overwrite: true);
-                zip.CreateEntryFromFile(tmp, "rental.db");
-                File.Delete(tmp);
-            }
-
-            // Event log dump
-            var events = await _eventLogRepo.QueryAsync(new EventLogQuery { Limit = 500 });
-            var eventCsv = new StringBuilder("ts,event_type,station_id,acceptor_id,amount_pesos,seconds_credited,payload\n");
-            foreach (var ev in events)
-            {
-                eventCsv.AppendFormat(
-                    "{0},{1},{2},{3},{4},{5},\"{6}\"\n",
-                    ev.Ts, ev.EventType, ev.StationId ?? "", ev.AcceptorId ?? "",
-                    ev.AmountPesos?.ToString() ?? "", ev.SecondsCredited?.ToString() ?? "",
-                    ev.Payload.Replace("\"", "\"\""));
-            }
-            zip.CreateEntryFromString("event_log.csv", eventCsv.ToString());
-
-            // Station status snapshot
-            var sb = new StringBuilder();
-            foreach (var row in _rows)
-            {
-                sb.AppendLine($"{row.StationId}\t{row.DeviceType}\t{row.OnlineText}\t{row.AppVersion}\t{row.SessionState}\t{row.TimeLeft}");
-            }
-            zip.CreateEntryFromString("stations.tsv", sb.ToString());
-
+            var zipPath = await _exportDiagnostics();
             MessageBox.Show($"Diagnostics exported to:\n{zipPath}", "Export Complete",
                 MessageBoxButton.OK, MessageBoxImage.Information);
         }
