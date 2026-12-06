@@ -42,7 +42,7 @@
       <a href="#coins" data-view="coins"><svg aria-hidden="true"><use href="#i-coin"/></svg>Kita &amp; barya</a>
       <a class="soon"><svg aria-hidden="true"><use href="#i-list"/></svg>Transactions<small>soon</small></a>
       <div class="sec">Settings</div>
-      <a class="soon"><svg aria-hidden="true"><use href="#i-tag"/></svg>Rates<small>soon</small></a>
+      <a href="#rates" data-view="rates"><svg aria-hidden="true"><use href="#i-tag"/></svg>Rates</a>
       <a class="soon"><svg aria-hidden="true"><use href="#i-power"/></svg>PC &amp; coin slot policy<small>soon</small></a>
       <a class="soon"><svg aria-hidden="true"><use href="#i-tablet"/></svg>Tablet apps<small>soon</small></a>
       <div class="sec">Maintenance</div>
@@ -188,6 +188,43 @@
         </div>
       </div>
     </section>
+
+    <section class="view" id="view-rates" hidden>
+      <div class="top">
+        <div><h1>Rates</h1><div class="sub" id="ratesSub">Ilang minuto ang bawat piso</div></div>
+        <span class="sp"></span>
+        <button class="btn ghost" type="button" id="ratesReset">Ibalik</button>
+        <button class="btn pri" type="button" id="ratesSave" disabled>I-save ang rates</button>
+      </div>
+      <div class="content">
+        <div class="dtabs" role="tablist" id="ratesTabs">
+          <button class="dtab on" role="tab" type="button" data-dev="pc" aria-selected="true"><span class="dev"><svg aria-hidden="true"><use href="#i-pc"/></svg></span><span>PC<small id="tabSub-pc">&nbsp;</small></span></button>
+          <button class="dtab" role="tab" type="button" data-dev="tab" aria-selected="false"><span class="dev"><svg aria-hidden="true"><use href="#i-tablet"/></svg></span><span>Tablet<small id="tabSub-tab">&nbsp;</small></span></button>
+          <button class="dtab" role="tab" type="button" data-dev="phn" aria-selected="false"><span class="dev"><svg aria-hidden="true"><use href="#i-phone"/></svg></span><span>Phone<small id="tabSub-phn">&nbsp;</small></span></button>
+        </div>
+        <div class="two">
+          <div>
+            <div class="card">
+              <div class="ch"><h3>Unang hulog</h3><span class="tag t-slate">Naka-lock ang unit</span></div>
+              <label class="field"><span class="flabel">Minimum na hulog<small>Para ma-unlock. Kulang dito = wala pang oras</small></span><span class="inwrap"><span class="pre">₱</span><input class="inp num" type="number" min="1" step="1" inputmode="numeric" data-k="starterMaxPesos" name="starterMaxPesos" autocomplete="off"></span></label>
+              <label class="field"><span class="flabel">Oras sa minimum na hulog<small>Starter time</small></span><span class="inwrap"><input class="inp num" type="number" min="0.1" step="any" inputmode="decimal" data-k="starterSeconds" data-min="1" name="starterSeconds" autocomplete="off"><span class="post">min</span></span></label>
+              <label class="field"><span class="flabel">Normal rate simula sa<small>Mula rito, piso × oras kada ₱1</small></span><span class="inwrap"><span class="pre">₱</span><input class="inp num" type="number" min="2" step="1" inputmode="numeric" data-k="normalizedFromPesos" name="normalizedFromPesos" autocomplete="off"></span></label>
+              <label class="field"><span class="flabel">Oras kada ₱1<small>Pagkatapos ng minimum</small></span><span class="inwrap"><input class="inp num" type="number" min="0.1" step="any" inputmode="decimal" data-k="perPesoSeconds" data-min="1" name="perPesoSeconds" autocomplete="off"><span class="post">min</span></span></label>
+            </div>
+            <div class="card rates-add">
+              <div class="ch"><h3>Dagdag oras</h3><span class="tag t-green">Habang may session</span></div>
+              <div class="denoms" id="denoms"></div>
+            </div>
+          </div>
+          <div class="card preview-card">
+            <div class="ch"><h3>Preview: ito ang makukuha ng customer</h3></div>
+            <div class="receipt num" id="preview"></div>
+            <p class="hint-box rates-note">Pag-save, ipapadala agad sa lahat ng PC at tablet. Hindi magbabago ang oras ng mga naka-session na.</p>
+            <p class="err-box" id="ratesErr" role="alert" hidden></p>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -195,5 +232,6 @@
 <script src="coins.js"></script>
 <script src="setup.js"></script>
 <script src="system.js"></script>
+<script src="rates.js"></script>
 </body>
 </html>

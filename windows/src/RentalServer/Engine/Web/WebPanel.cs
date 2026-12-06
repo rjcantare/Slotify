@@ -84,6 +84,7 @@ public sealed class WebPanel : IAsyncDisposable
 
             // Backup & updates page.
             SystemPage.Map(app, _host, Json);
+            RatesPage.Map(app, _host, Json);
 
             // Check Setup page: the same SetupChecker rules as the window.
             app.MapGet("/api/setup", async () =>
