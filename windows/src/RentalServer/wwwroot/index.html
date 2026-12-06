@@ -40,10 +40,10 @@
     <nav class="nav" aria-label="Main">
       <a href="#units" data-view="units" class="on" aria-current="page"><svg aria-hidden="true"><use href="#i-grid"/></svg>Mga Unit</a>
       <a href="#coins" data-view="coins"><svg aria-hidden="true"><use href="#i-coin"/></svg>Kita &amp; barya</a>
-      <a class="soon"><svg aria-hidden="true"><use href="#i-list"/></svg>Transactions<small>soon</small></a>
+      <a href="#tx" data-view="tx"><svg aria-hidden="true"><use href="#i-list"/></svg>Transactions</a>
       <div class="sec">Settings</div>
       <a href="#rates" data-view="rates"><svg aria-hidden="true"><use href="#i-tag"/></svg>Rates</a>
-      <a class="soon"><svg aria-hidden="true"><use href="#i-power"/></svg>PC &amp; coin slot policy<small>soon</small></a>
+      <a href="#policy" data-view="policy"><svg aria-hidden="true"><use href="#i-power"/></svg>PC &amp; coin slot policy</a>
       <a class="soon"><svg aria-hidden="true"><use href="#i-tablet"/></svg>Tablet apps<small>soon</small></a>
       <div class="sec">Maintenance</div>
       <a href="#setup" data-view="setup"><svg aria-hidden="true"><use href="#i-check"/></svg>Check Setup<span class="nb" id="setupBadge" hidden></span></a>
@@ -225,6 +225,79 @@
         </div>
       </div>
     </section>
+
+    <section class="view" id="view-policy" hidden>
+      <div class="top">
+        <div><h1>PC &amp; coin slot policy</h1><div class="sub" id="polSub">Kilos ng PC pag naubos ang oras, at proteksyon ng coin slot</div></div>
+        <span class="sp"></span>
+        <button class="btn ghost" type="button" id="polReset">Ibalik</button>
+        <button class="btn pri" type="button" id="polSave" disabled>I-save</button>
+      </div>
+      <div class="content">
+        <div class="half">
+          <div class="card">
+            <div class="ch"><h3>Mga PC</h3></div>
+            <label class="tg">
+              <span class="ai t-amber"><svg aria-hidden="true"><use href="#i-lock"/></svg></span>
+              <span class="tx">Isara ang apps at games pag naubos ang oras<small>Para hindi na magamit ang naiwang laro pag naka-lock na</small></span>
+              <input type="checkbox" class="switch" id="polAutoClose">
+            </label>
+            <label class="tg">
+              <span class="ai t-red"><svg aria-hidden="true"><use href="#i-power"/></svg></span>
+              <span class="tx">I-shut down ang naka-lock na PC<small>Kapag walang oras at walang gumagamit nang matagal</small></span>
+              <input type="checkbox" class="switch" id="polIdle">
+            </label>
+            <label class="tg sub-row" id="polIdleRow">
+              <span class="tx">Ilang minuto bago i-shut down<small>Default: 5 minuto</small></span>
+              <span class="inwrap"><input class="inp num" type="number" min="1" step="1" inputmode="numeric" id="polIdleMin" autocomplete="off"><span class="post">min</span></span>
+            </label>
+          </div>
+          <div class="card">
+            <div class="ch"><h3>Coin slot</h3></div>
+            <label class="tg">
+              <span class="ai t-violet"><svg aria-hidden="true"><use href="#i-coin"/></svg></span>
+              <span class="tx">I-block ang paulit-ulit na bakanteng "Insert Coin"<small>Para sa nagbubukas ng coin slot nang hindi naghuhulog</small></span>
+              <input type="checkbox" class="switch" id="polAbuse">
+            </label>
+            <label class="tg sub-row" id="polMaxRow">
+              <span class="tx">Ilang bakanteng bukas bago i-block<small>Default: 3</small></span>
+              <span class="inwrap"><input class="inp num" type="number" min="1" step="1" inputmode="numeric" id="polMax" autocomplete="off"></span>
+            </label>
+            <label class="tg sub-row" id="polBanRow">
+              <span class="tx">Gaano katagal naka-block<small>Default: 2 minuto</small></span>
+              <span class="inwrap"><input class="inp num" type="number" min="1" step="1" inputmode="numeric" id="polBan" autocomplete="off"><span class="post">min</span></span>
+            </label>
+          </div>
+        </div>
+        <p class="err-box pol-err" id="polErr" role="alert" hidden></p>
+      </div>
+    </section>
+
+    <section class="view" id="view-tx" hidden>
+      <div class="top">
+        <div><h1>Transactions</h1><div class="sub" id="txSub">Lahat ng naka-record: barya, admin, claim, rates at policy</div></div>
+        <span class="sp"></span>
+        <button class="btn sm" type="button" id="txVerify">Suriin ang chain</button>
+        <a class="btn sm" id="txCsv" href="/api/transactions.csv" download>⇩ Export CSV</a>
+      </div>
+      <div class="content">
+        <form class="card tx-filters" id="txForm">
+          <label>Mula<input class="inp" type="date" id="txFrom" name="from"></label>
+          <label>Hanggang<input class="inp" type="date" id="txTo" name="to"></label>
+          <label>Uri<select class="inp" id="txType" name="type"><option value="">Lahat</option></select></label>
+          <label>Unit<input class="inp" type="search" id="txStation" name="station" placeholder="hal. PC-05…" autocomplete="off" spellcheck="false"></label>
+          <button class="btn ink" type="submit">Hanapin</button>
+        </form>
+        <div class="tx-totals" id="txTotals" aria-live="polite">&nbsp;</div>
+        <div class="card tx-card">
+          <table>
+            <thead><tr><th>#</th><th>Oras</th><th>Uri</th><th>Unit</th><th class="r">₱</th><th class="r">Oras</th><th>Detalye</th></tr></thead>
+            <tbody id="txRows"></tbody>
+          </table>
+          <div class="empty-row" id="txEmpty" hidden>Walang tugmang record.</div>
+        </div>
+      </div>
+    </section>
   </main>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -233,5 +306,7 @@
 <script src="setup.js"></script>
 <script src="system.js"></script>
 <script src="rates.js"></script>
+<script src="policy.js"></script>
+<script src="tx.js"></script>
 </body>
 </html>

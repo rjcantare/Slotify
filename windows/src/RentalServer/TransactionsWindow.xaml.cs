@@ -245,42 +245,12 @@ public partial class TransactionsWindow : Window
         return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 
+    // CSV format (and the formula-injection guard) lives in Core's
+    // EventLogCsv, shared with the web panel's Transactions page.
     private static Task ExportToFileAsync(string path, IReadOnlyList<EventLogRecord> rows)
     {
-        var sb = new StringBuilder();
-        sb.AppendLine("id,ts,event_type,station_id,acceptor_id,amount_pesos,seconds_credited,payload,prev_hash,row_hash");
-        foreach (var row in rows)
-        {
-            sb.Append(row.Id).Append(',');
-            sb.Append(EscapeCsv(row.Ts)).Append(',');
-            sb.Append(EscapeCsv(row.EventType)).Append(',');
-            sb.Append(EscapeCsv(row.StationId)).Append(',');
-            sb.Append(EscapeCsv(row.AcceptorId)).Append(',');
-            sb.Append(row.AmountPesos?.ToString(CultureInfo.InvariantCulture) ?? string.Empty).Append(',');
-            sb.Append(row.SecondsCredited?.ToString(CultureInfo.InvariantCulture) ?? string.Empty).Append(',');
-            sb.Append(EscapeCsv(row.Payload)).Append(',');
-            sb.Append(EscapeCsv(row.PrevHash)).Append(',');
-            sb.Append(EscapeCsv(row.RowHash)).AppendLine();
-        }
-
         // UTF-8 with BOM so Excel opens with the right encoding by default.
-        return File.WriteAllTextAsync(path, sb.ToString(), new UTF8Encoding(true));
-    }
-
-    private static string EscapeCsv(string? value)
-    {
-        if (string.IsNullOrEmpty(value))
-        {
-            return string.Empty;
-        }
-
-        // RFC 4180: quote if value contains comma, quote, CR, or LF.
-        if (value.IndexOfAny(new[] { ',', '"', '\r', '\n' }) < 0)
-        {
-            return value;
-        }
-
-        return '"' + value.Replace("\"", "\"\"") + '"';
+        return File.WriteAllTextAsync(path, EventLogCsv.Build(rows), new UTF8Encoding(true));
     }
 
     private static string FormatUtc(DateTimeOffset value)
