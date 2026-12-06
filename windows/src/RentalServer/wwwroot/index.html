@@ -47,7 +47,7 @@
       <a class="soon"><svg aria-hidden="true"><use href="#i-tablet"/></svg>Tablet apps<small>soon</small></a>
       <div class="sec">Maintenance</div>
       <a href="#setup" data-view="setup"><svg aria-hidden="true"><use href="#i-check"/></svg>Check Setup<span class="nb" id="setupBadge" hidden></span></a>
-      <a class="soon"><svg aria-hidden="true"><use href="#i-cloud"/></svg>Backup &amp; updates<small>soon</small></a>
+      <a href="#system" data-view="system"><svg aria-hidden="true"><use href="#i-cloud"/></svg>Backup &amp; updates<span class="nb am dot" id="updateDot" hidden title="May bagong update"></span></a>
     </nav>
     <div class="status">
       <div class="l"><span class="live" id="liveDot"></span><span id="serverState">Kumokonekta…</span></div>
@@ -151,11 +151,49 @@
         <div class="card setup-ok" id="setupOkCard" hidden><div class="ch"><h3>Maayos</h3></div><div id="setupOkList"></div></div>
       </div>
     </section>
+
+    <section class="view" id="view-system" hidden>
+      <div class="top">
+        <div><h1>Backup &amp; updates</h1><div class="sub">Safe ang data, laging bago ang Slotify</div></div>
+      </div>
+      <div class="content">
+        <div class="half">
+          <div class="card">
+            <div class="upd-hero">
+              <span class="tag" id="updBadge">Sinusuri…</span>
+              <div class="upd-ver num" id="updVersion">—</div>
+              <div class="upd-sub" id="updSub">&nbsp;</div>
+            </div>
+            <div class="upd-body">
+              <div class="warnbox" id="updWarn" hidden></div>
+              <div class="confirm-row" id="updActions">
+                <button class="btn" type="button" id="updCheck">Tingnan ulit</button>
+                <button class="btn pri" type="button" id="updInstall" hidden>I-update ngayon</button>
+              </div>
+              <p class="hint-box" id="updNote">Kusang tumitingin ng update bawat 15 minuto. Bine-verify (SHA-256) ang download bago i-install. Kung humingi ng permiso ang Windows sa server PC, pindutin ang Yes.</p>
+            </div>
+          </div>
+          <div class="card">
+            <div class="ch"><h3>Backup</h3><span class="sp"></span><span class="tag t-green" id="bkBadge">OK</span></div>
+            <div class="bk-head">
+              <div class="bk-ic t-green"><svg aria-hidden="true"><use href="#i-cloud"/></svg></div>
+              <div><div class="muted small">Huling backup</div><div class="bk-last num" id="bkLast">—</div><div class="muted small">Kusa araw-araw, 14 ang naka-save</div></div>
+            </div>
+            <div class="bk-actions">
+              <button class="btn ink" type="button" id="bkRun">Mag-backup ngayon</button>
+              <button class="btn" type="button" id="bkOpen">Buksan ang folder</button>
+            </div>
+            <table><thead><tr><th>Backup</th><th class="r">Laki</th></tr></thead><tbody id="bkRows"></tbody></table>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="app.js"></script>
 <script src="coins.js"></script>
 <script src="setup.js"></script>
+<script src="system.js"></script>
 </body>
 </html>

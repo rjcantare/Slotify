@@ -251,6 +251,13 @@ public sealed class ServerHost : IAsyncDisposable
     /// <summary>LAN discovery started; diagnostics text is now available.</summary>
     public event EventHandler? DiscoveryStarted;
 
+    /// <summary>An update was staged and its swap script started: the app must exit now.</summary>
+    public event EventHandler? RestartForUpdateRequested;
+
+    /// <summary>Asks the app to exit (after a short pause so a web reply can go out).</summary>
+    public void RequestRestartForUpdate() =>
+        _ = Task.Delay(1500).ContinueWith(_ => RestartForUpdateRequested?.Invoke(this, EventArgs.Empty), TaskScheduler.Default);
+
     // ---------- Lifecycle ----------
 
     /// <summary>

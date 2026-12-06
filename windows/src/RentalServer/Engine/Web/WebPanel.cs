@@ -82,6 +82,9 @@ public sealed class WebPanel : IAsyncDisposable
                 return Results.Json(await CoinsPage.BuildAsync(_host, day, ct), Json);
             });
 
+            // Backup & updates page.
+            SystemPage.Map(app, _host, Json);
+
             // Check Setup page: the same SetupChecker rules as the window.
             app.MapGet("/api/setup", async () =>
             {

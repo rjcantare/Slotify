@@ -414,3 +414,19 @@ select.inp{background-color:var(--surface);color:var(--text)}
 .setup-ok{margin-top:18px}
 #setupProblems{margin-bottom:0}
 .nav a .nb[hidden]{display:none}
+/* Page: Backup & updates */
+.upd-hero{padding:22px;background:linear-gradient(135deg,#2A2545,var(--ink));color:#fff;position:relative;overflow:hidden}
+.upd-hero::after{content:"";position:absolute;right:-20px;top:-30px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,rgba(224,165,40,.4),transparent 70%)}
+.upd-ver{font-size:40px;font-weight:800;margin-top:10px;letter-spacing:-.03em}
+.upd-sub{color:#BDB9CF}
+.tag-gold{background:var(--amber);color:var(--ink)}
+.upd-body{padding:18px}
+.warnbox{display:block;padding:12px;border-radius:12px;background:var(--orange-tint);color:var(--orange);font-size:13px;margin-bottom:14px;line-height:1.45}
+.bk-head{padding:18px;display:flex;gap:16px;align-items:center}
+.bk-ic{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;flex:none}
+.bk-ic svg{width:26px;height:26px}
+.bk-last{font-size:22px;font-weight:800}
+.small{font-size:12.5px}
+.bk-actions{padding:0 18px 16px;display:flex;gap:8px;flex-wrap:wrap}
+.nb.dot{width:9px;height:9px;padding:0}
+@media (max-width:900px){.half{grid-template-columns:1fr}}

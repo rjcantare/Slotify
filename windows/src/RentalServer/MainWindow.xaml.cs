@@ -110,6 +110,8 @@ public partial class MainWindow : Window
             SetAddTimeStatus($"Auto Idle Shutdown: sent to {string.Join(", ", sent)}.", isError: false));
         _host.CommandAcknowledged += (_, ack) => Dispatcher.Invoke(() => ShowCommandAck(ack));
         _host.BackupStatusChanged += (_, report) => Dispatcher.Invoke(() => ShowBackupStatus(report));
+        // Web panel "I-update ngayon": the swap script is running; exit so it can replace the exe.
+        _host.RestartForUpdateRequested += (_, _) => Dispatcher.InvokeAsync(() => Application.Current.Shutdown(0));
         _host.DiscoveryStarted += (_, _) => Dispatcher.Invoke(() =>
             // Refresh the tooltip so the discovery lines show now, not at the
             // next reconnect.
@@ -2413,75 +2415,44 @@ public partial class MainWindow : Window
 
     private async void OnCheckUpdatesClicked(object sender, RoutedEventArgs e)
     {
+        // The update steps live in Engine/ServerUpdater (shared with the web
+        // panel); this handler only asks the operator, in the same order and
+        // wording as before.
         try
         {
-            using var client = new MqttClientFactory().CreateMqttClient();
-            var options = new MqttClientOptionsBuilder()
-                .WithTcpServer(_mqttConfig.Host, _mqttConfig.Port)
-                .Build();
-            await client.ConnectAsync(options, _host.ShutdownToken);
+            var updater = new ServerUpdater(_host);
+            var check = await updater.CheckAsync(_host.ShutdownToken);
 
-            var received = new TaskCompletionSource<string?>();
-            client.ApplicationMessageReceivedAsync += args =>
+            switch (check.State)
             {
-                var json = Encoding.UTF8.GetString(args.ApplicationMessage.Payload.ToArray());
-                received.TrySetResult(json);
-                return Task.CompletedTask;
-            };
-
-            await client.SubscribeAsync(
-                new MqttClientSubscribeOptionsBuilder()
-                    .WithTopicFilter(UpdateManifest.MqttTopic)
-                    .Build(), _host.ShutdownToken);
-
-            var timeout = Task.Delay(3000, _host.ShutdownToken);
-            var winner = await Task.WhenAny(received.Task, timeout);
-            await client.DisconnectAsync(); client.Dispose();
-
-            if (winner == timeout)
-            {
-                MessageBox.Show(this, "No update manifest published yet.",
-                    "Updates", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
+                case UpdateCheckState.NoManifest:
+                    MessageBox.Show(this, "No update manifest published yet.",
+                        "Updates", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                case UpdateCheckState.NoServerUpdate:
+                    MessageBox.Show(this, "No server update in manifest.",
+                        "Updates", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                case UpdateCheckState.UpToDate:
+                    MessageBox.Show(this, $"Already up to date ({check.CurrentVersion}).",
+                        "Updates", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
             }
 
-            var manifest = JsonSerializer.Deserialize<UpdateManifest>(received.Task.Result!,
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-
-            if (manifest?.Server is null)
-            {
-                MessageBox.Show(this, "No server update in manifest.",
-                    "Updates", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
-            // Read the FileVersion from the running EXE itself, set during
-            // publish via `dotnet publish /p:Version=X.Y.Z`. Assembly.GetName()
-            // returns the AssemblyVersion attribute which defaults to 1.0.0.0
-            // on every build that does not explicitly set it — so without this,
-            // a successfully-applied update still reads its predecessor's
-            // version and "Check for Updates" would prompt the operator again.
-            var (currentVersion, publishedIsNewer) = CompareWithRunningVersion(manifest.Server.Version);
-            if (!publishedIsNewer)
-            {
-                MessageBox.Show(this, $"Already up to date ({currentVersion}).",
-                    "Updates", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
-            var activeStations = GetActivePaidStationRows().ToArray();
-            var msg = $"Update v{manifest.Server.Version} available (current: {currentVersion}).\n" +
-                      $"Download size: {manifest.Server.SizeBytes / 1024 / 1024} MB";
+            var msg = $"Update v{check.AvailableVersion} available (current: {check.CurrentVersion}).\n" +
+                      $"Download size: {check.SizeBytes / 1024 / 1024} MB";
             var title = "Update Available";
             var icon = MessageBoxImage.Question;
 
-            if (activeStations.Length > 0)
+            if (check.ActiveStations.Count > 0)
             {
                 title = "Update During Active Sessions";
                 icon = MessageBoxImage.Warning;
+                var list = string.Join("\n", check.ActiveStations.Select(s =>
+                    $"- {s.StationId}: {FormatTimeRemaining(s.RemainingSeconds)}"));
                 msg =
-                    $"Risky: {activeStations.Length} station(s) still have active paid time.\n\n" +
-                    $"{FormatActiveStationList(activeStations)}\n\n" +
+                    $"Risky: {check.ActiveStations.Count} station(s) still have active paid time.\n\n" +
+                    $"{list}\n\n" +
                     "Updating now will restart the server app. Existing clients should keep counting down locally, " +
                     "but coin insert, admin commands, and grid updates may pause while the server restarts.\n\n" +
                     $"{msg}\n\nProceed anyway?";
@@ -2495,42 +2466,23 @@ public partial class MainWindow : Window
                     MessageBoxButton.YesNo, icon, MessageBoxResult.No) != MessageBoxResult.Yes)
                 return;
 
-            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
-            var bytes = await http.GetByteArrayAsync(manifest.Server.Url, _host.ShutdownToken);
-
-            var actualHash = Convert.ToHexString(SHA256.HashData(bytes));
-            if (!string.Equals(actualHash, manifest.Server.Sha256, StringComparison.OrdinalIgnoreCase))
+            var staged = await updater.DownloadAndStageAsync(check.Manifest!, _host.ShutdownToken);
+            if (staged.Result == StageResult.HashMismatch)
             {
-                MessageBox.Show(this, $"SHA-256 mismatch.\nExpected: {manifest.Server.Sha256[..16]}...\nGot: {actualHash[..16]}...",
+                MessageBox.Show(this, $"SHA-256 mismatch.\n{staged.Detail}",
                     "Verification Failed", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 
-            var exePath = Environment.ProcessPath!;
-            var newExePath = Path.ChangeExtension(exePath, ".exe.new");
-            var elevate = false;
-            try
+            if (staged.Elevate)
             {
-                await File.WriteAllBytesAsync(newExePath, bytes, _host.ShutdownToken);
-            }
-            catch (UnauthorizedAccessException)
-            {
-                // v1.3.4: the server runs with limited rights (UAC on), so it
-                // can't write into Program Files. Stage the new EXE in
-                // ProgramData and do only the swap behind an admin prompt.
-                var staging = App.UpdateStagingDirectory();
-                Directory.CreateDirectory(staging);
-                newExePath = Path.Combine(staging, "RentalServer.exe.new");
-                await File.WriteAllBytesAsync(newExePath, bytes, _host.ShutdownToken);
-                elevate = true;
                 MessageBox.Show(this,
                     "Windows will ask for permission to install the update. Click Yes.",
                     "Updates", MessageBoxButton.OK, MessageBoxImage.Information);
             }
 
-            if (!App.LaunchSwapBatch(exePath, newExePath, elevate))
+            if (!ServerUpdater.LaunchSwap(staged))
             {
-                try { File.Delete(newExePath); } catch { /* best-effort */ }
                 MessageBox.Show(this,
                     "Update cancelled. Installing it needs admin rights: click Updates again and choose Yes on the Windows prompt.",
                     "Updates", MessageBoxButton.OK, MessageBoxImage.Warning);
