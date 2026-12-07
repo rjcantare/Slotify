@@ -19,6 +19,27 @@ internal static class PolicyPage
 {
     public static void Map(IEndpointRouteBuilder app, ServerHost host, System.Text.Json.JsonSerializerOptions json)
     {
+        // Closing time (coins only; owner-added time is never limited).
+        app.MapGet("/api/closing", () => Results.Json(host.ClosingTime.Config, json));
+        app.MapPost("/api/closing", (RentalServer.Core.ClosingHours.ClosingHoursConfig body) =>
+        {
+            try
+            {
+                host.ClosingTime.Save(body);
+                return Results.Json(new ActionResult(true, body.Enabled
+                    ? $"Saved. Coins stop fitting at {body.Closing}; the shop opens again at {body.Opening}."
+                    : "Saved. Closing time is off."), json);
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.Json(new ActionResult(false, ex.Message), json);
+            }
+            catch (Exception ex)
+            {
+                return Results.Json(new ActionResult(false, $"Not saved: {ex.Message}"), json);
+            }
+        });
+
         app.MapGet("/api/policy", () =>
         {
             var pc = host.PcPolicy;

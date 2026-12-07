@@ -513,3 +513,10 @@ a.btn{text-decoration:none}
 @media (max-width:1200px){.dash{grid-template-columns:minmax(0,1fr)}.sheet{position:static}}
 @media (max-width:900px){.win{grid-template-columns:minmax(0,1fr)}.kpis .kpi.hero{grid-column:span 1}}
 .u-coin .time{font-size:15px;white-space:nowrap}
+/* Closing time */
+.closing-card{margin-top:18px}
+.closing-actions{padding-top:12px;align-items:center}
+.closing-note{margin:0 18px 18px}
+.pill-warn{background:var(--orange-tint);color:var(--orange);border-color:transparent}
+.tg .tx small{max-width:640px}
+.inwrap input[type="time"]{width:140px;text-align:left}

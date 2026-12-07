@@ -65,6 +65,7 @@
       <div><h1 id="greeting">Units</h1><div class="sub" id="subline">&nbsp;</div></div>
       <span class="sp"></span>
       <span class="pill" id="coinPill"><span class="live"></span><span id="coinText">Coin box</span></span>
+      <span class="pill" id="closingPill" hidden></span>
       <button class="btn sm" type="button" id="pickBtn" aria-pressed="false">Select multiple</button>
       <button class="btn sm" type="button" id="idleBtn">⏻ Shut down idle PCs</button>
     </div>
@@ -273,6 +274,24 @@
             </label>
           </div>
         </div>
+        <form class="card closing-card" id="closeForm" novalidate>
+          <div class="ch"><h3>Closing time</h3><span class="sp"></span><span class="tag t-slate" id="closeState">Off</span></div>
+          <label class="tg">
+            <span class="ai t-amber"><svg aria-hidden="true"><use href="#i-clock"/></svg></span>
+            <span class="tx">Only accept coins that fit before closing<small>Insert Coin and Add Time are turned off when even ₱1 (or the minimum coin) would run past closing. The coin slot closes on its own once one more peso wouldn't fit. Time you add yourself is never limited.</small></span>
+            <input type="checkbox" class="switch" id="closeOn">
+          </label>
+          <label class="tg sub-row" id="closeAtRow">
+            <span class="tx">Closing time<small>Coins must end by this time</small></span>
+            <span class="inwrap"><input class="inp num" type="time" id="closeAt" step="60"></span>
+          </label>
+          <label class="tg sub-row" id="openAtRow">
+            <span class="tx">Opening time<small>Coins are off from closing until this time</small></span>
+            <span class="inwrap"><input class="inp num" type="time" id="openAt" step="60"></span>
+          </label>
+          <div class="bk-actions closing-actions"><button class="btn pri" type="submit" id="closeSave" disabled>Save closing time</button><span class="muted small" id="closeHint"></span></div>
+          <p class="hint-box closing-note">The coin box can only open or close the whole slot; it can't refuse one coin. If a customer drops a bigger coin right at the limit, they still get the full time for it.</p>
+        </form>
         <p class="err-box pol-err" id="polErr" role="alert" hidden></p>
       </div>
     </section>

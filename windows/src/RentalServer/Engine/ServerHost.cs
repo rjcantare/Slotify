@@ -127,7 +127,10 @@ public sealed class ServerHost : IAsyncDisposable
                     cancellationToken: ct);
             },
             eventLogger: EventLog,
-            abusePrevention: AbusePrevention);
+            abusePrevention: AbusePrevention,
+            // Closing time: deny Insert Coin / Add Time when even the smallest
+            // purchase would end after closing (ClosingTimeEnforcer).
+            admitAsync: (stationId, mode, ct) => ClosingTime.AdmitAsync(stationId, mode, ct));
 
         Pulses = new PulseService(
             Acceptors,
@@ -138,6 +141,15 @@ public sealed class ServerHost : IAsyncDisposable
             Claims,
             Mqtt,
             EventLog);
+
+        // ...and close the coin slot after a coin once one more peso would pass closing.
+        ClosingTime = new ClosingTimeEnforcer(this);
+        Pulses.PulseProcessed += (_, outcome) => _ = Task.Run(async () =>
+        {
+            try { await ClosingTime.OnPulseAsync(outcome, _shutdown.Token); }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { Debug.WriteLine($"[closing] after-coin check failed: {ex.Message}"); }
+        });
 
         // Inbound routing: each delegate is invoked at most once per message.
         Mqtt.OnStationStatus = HandleStationStatusAsync;
@@ -195,6 +207,7 @@ public sealed class ServerHost : IAsyncDisposable
     public RentalServerMqttService Mqtt { get; }
     public SessionService Sessions { get; }
     public AbusePreventionService AbusePrevention { get; }
+    public ClosingTimeEnforcer ClosingTime { get; }
     public ClaimService Claims { get; }
     public PulseService Pulses { get; }
     public AdminTimeService AdminTime { get; }
@@ -275,6 +288,7 @@ public sealed class ServerHost : IAsyncDisposable
         var ct = _shutdown.Token;
         try
         {
+            ClosingTime.Load();
             await StationRegistry.InitializeAsync(ct);
             await AcceptorRegistry.InitializeAsync(ct);
             await Sessions.InitializeAsync(ct);

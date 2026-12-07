@@ -11,7 +11,9 @@ public sealed record PanelServer(
     string Version,
     string? LanIp,
     string CoinBox,          // "online" | "offline" | "none"
-    string? Backup);
+    string? Backup,
+    string? ClosesAt,        // "HH:mm" when closing time is on
+    bool ClosedNow);
 
 public sealed record PanelKpis(
     int SalesTodayPesos,
@@ -31,7 +33,8 @@ public sealed record PanelUnit(
     string State,            // "use" | "low" | "coin" | "free" | "off"
     int? RemainingSeconds,
     string? AppVersion,
-    string? LastSeenAtUtc);
+    string? LastSeenAtUtc,
+    bool EndsAfterClosing);
 
 /// <summary>
 /// Builds <see cref="PanelSnapshot"/> from the host. Station state is read from
@@ -69,7 +72,8 @@ public sealed class PanelSnapshotBuilder
                         remaining),
                     remaining,
                     s.AppVersion,
-                    s.LastSeenAt);
+                    s.LastSeenAt,
+                    _host.ClosingTime.EndsAfterClosing(remaining));
             })
             .ToArray();
 
@@ -82,7 +86,9 @@ public sealed class PanelSnapshotBuilder
                 GetRunningVersionDisplay(),
                 _host.AdvertisedIp,
                 acceptors.Count == 0 ? "none" : acceptors.Any(a => a.IsOnline) ? "online" : "offline",
-                _host.LastBackupText),
+                _host.LastBackupText,
+                _host.ClosingTime.Config.Enabled ? _host.ClosingTime.Config.Closing : null,
+                RentalServer.Core.ClosingHours.ClosingTimeRules.IsClosed(_host.ClosingTime.Config, DateTime.Now)),
             new PanelKpis(
                 coins.Pesos,
                 coins.Drops,

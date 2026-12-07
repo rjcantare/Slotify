@@ -16,6 +16,7 @@ installer/output/
 
 # SQLite runtime database
 data/*.db
+data/closing-hours.json
 data/*.db-journal
 data/*.db-wal
 data/*.db-shm

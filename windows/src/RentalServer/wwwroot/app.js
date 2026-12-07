@@ -118,7 +118,7 @@
     } else {
       body.appendChild(ring(u));
       txt.appendChild(el("div", "time num", hms(u.remainingSeconds)));
-      txt.appendChild(el("div", "cap", "left"));
+      txt.appendChild(u.endsAfterClosing ? el("div", "cap warn-text", "past closing") : el("div", "cap", "left"));
     }
     body.appendChild(txt);
     b.appendChild(body);
@@ -469,6 +469,10 @@
     $("serverMeta").textContent = (s.server.lanIp || "") + (s.server.backup ? "  ·  Backup: " + s.server.backup : "");
     $("coinText").textContent = s.server.coinBox === "online" ? "Coin box online"
       : s.server.coinBox === "offline" ? "Coin box offline" : "No coin box";
+    var cp = $("closingPill");
+    cp.hidden = !s.server.closesAt;
+    cp.textContent = s.server.closedNow ? "Closed: coins off" : "Closes " + (s.server.closesAt || "");
+    cp.className = "pill" + (s.server.closedNow ? " pill-warn" : "");
     $("reconnectBtn").hidden = s.server.brokerConnected;
     $("idleBtn").disabled = !s.idlePcs || busy;
     $("idleBtn").textContent = "⏻ Shut down idle PCs" + (s.idlePcs ? " (" + s.idlePcs + ")" : "");

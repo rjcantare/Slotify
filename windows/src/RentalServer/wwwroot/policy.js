@@ -71,3 +71,49 @@
     fetch("/api/policy").then(function (r) { return r.json(); }).then(function (p) { saved = p; paint(p); });
   });
 })();
+
+// ---------- Closing time (separate setting, separate save) ----------
+(function () {
+  "use strict";
+  var saved = null;
+  function $(id) { return document.getElementById(id); }
+  function read() { return { enabled: $("closeOn").checked, closing: $("closeAt").value, opening: $("openAt").value }; }
+  function dirty() { return saved && JSON.stringify(saved) !== JSON.stringify(read()); }
+  function changed() {
+    var c = read();
+    $("closeAtRow").classList.toggle("off", !c.enabled);
+    $("openAtRow").classList.toggle("off", !c.enabled);
+    var bad = c.enabled && (!c.closing || !c.opening || c.closing === c.opening);
+    $("closeHint").textContent = bad ? "Set both times, and they can't be the same." : dirty() ? "Unsaved changes" : "";
+    $("closeSave").disabled = !dirty() || bad;
+    $("closeState").textContent = saved && saved.enabled ? "On, closes " + saved.closing : "Off";
+    $("closeState").className = "tag " + (saved && saved.enabled ? "t-amber" : "t-slate");
+  }
+  ["closeOn", "closeAt", "openAt"].forEach(function (id) { $(id).addEventListener("input", changed); $(id).addEventListener("change", changed); });
+  $("closeForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var body = read(), btn = $("closeSave");
+    btn.disabled = true;
+    fetch("/api/closing", { method: "POST", headers: { "Content-Type": "application/json", "X-Slotify-Panel": "1" }, body: JSON.stringify(body) })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (res) {
+        if (res.ok) saved = body;
+        var t = $("toast"); t.textContent = "";
+        t.className = "toast on " + (res.ok ? "ok" : "err");
+        var ic = document.createElement("span"); ic.className = "ic"; ic.textContent = res.ok ? "✓" : "!"; t.appendChild(ic);
+        var tx = document.createElement("span"); tx.textContent = res.message; t.appendChild(tx);
+        setTimeout(function () { t.className = "toast"; }, 7000);
+      })
+      .catch(function (err) { $("closeHint").textContent = "Not saved: " + err.message; })
+      .then(changed);
+  });
+  window.addEventListener("beforeunload", function (e) { if (dirty()) { e.preventDefault(); e.returnValue = ""; } });
+  document.addEventListener("slotify:view", function (e) {
+    if (e.detail !== "policy" || dirty()) return;
+    fetch("/api/closing").then(function (r) { return r.json(); }).then(function (c) {
+      saved = { enabled: c.enabled, closing: c.closing, opening: c.opening };
+      $("closeOn").checked = c.enabled; $("closeAt").value = c.closing; $("openAt").value = c.opening;
+      changed();
+    });
+  });
+})();

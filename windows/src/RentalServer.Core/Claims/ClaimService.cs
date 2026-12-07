@@ -30,6 +30,7 @@ public sealed class ClaimService
     private readonly int _ledAutoOffSeconds;
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _ttlTokens = new();
     private readonly AbusePreventionService? _abusePrevention;
+    private readonly Func<string, ClaimRateMode, CancellationToken, Task<ClaimAdmission>> _admitAsync;
 
     public ClaimService(
         ClaimRepository claimRepository,
@@ -41,7 +42,8 @@ public sealed class ClaimService
         Func<string, CancellationToken, Task<ClaimRateMode>>? resolveRateModeAsync = null,
         Func<ClaimRecord, int, CancellationToken, Task>? applyResolvedCreditAsync = null,
         IEventLogger? eventLogger = null,
-        AbusePreventionService? abusePrevention = null)
+        AbusePreventionService? abusePrevention = null,
+        Func<string, ClaimRateMode, CancellationToken, Task<ClaimAdmission>>? admitAsync = null)
     {
         _claimRepository = claimRepository;
         _acceptorRepository = acceptorRepository;
@@ -55,6 +57,7 @@ public sealed class ClaimService
         _claimWindowSeconds = claimWindowSeconds;
         _ledAutoOffSeconds = ledAutoOffSeconds;
         _abusePrevention = abusePrevention;
+        _admitAsync = admitAsync ?? ((_, _, _) => Task.FromResult(ClaimAdmission.Open));
     }
 
     public int ClaimWindowSeconds => _claimWindowSeconds;
@@ -124,6 +127,24 @@ public sealed class ClaimService
         var nowUtc = FormatUtc(DateTimeOffset.UtcNow);
         var expiresUtc = FormatUtc(DateTimeOffset.UtcNow.AddSeconds(_claimWindowSeconds));
         var rateMode = await _resolveRateModeAsync(stationId, cancellationToken);
+
+        // Closing time (and any later shop-hours rule): the host decides whether
+        // the slot may open at all, and how many pesos fit before closing.
+        var admission = await _admitAsync(stationId, rateMode, cancellationToken);
+        if (!admission.Allowed)
+        {
+            await _claimResultPublisher.PublishClaimResultAsync(
+                stationId,
+                new ClaimResultMessage
+                {
+                    RequestId = request.RequestId,
+                    Result = "denied",
+                    Reason = admission.DenyReason ?? "closing_time",
+                    ClosesAt = admission.ClosesAt
+                },
+                cancellationToken);
+            return;
+        }
         var claim = new ClaimRecord(
             ClaimId: GenerateClaimId(),
             RequestId: request.RequestId,
@@ -161,7 +182,9 @@ public sealed class ClaimService
                 Result = "granted",
                 ClaimId = claim.ClaimId,
                 WindowSec = _claimWindowSeconds,
-                AcceptorId = acceptor.AcceptorId
+                AcceptorId = acceptor.AcceptorId,
+                ClosesAt = admission.ClosesAt,
+                MaxPesos = admission.MaxPesos
             },
             cancellationToken);
 
