@@ -24,7 +24,9 @@ data class ClaimTrackerState(
     val heldBy: String?,
     val runningTotalSec: Long,
     val runningTotalPesos: Int,
-    val banUntil: String? = null
+    val banUntil: String? = null,
+    val closesAt: String? = null,
+    val maxPesos: Int? = null
 ) {
     val grantedRemainingSec: Long
         get() = maxOf(0L, windowSec - elapsedSec)

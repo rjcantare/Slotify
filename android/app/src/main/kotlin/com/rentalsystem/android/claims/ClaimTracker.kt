@@ -21,6 +21,8 @@ class ClaimTracker(
     private var denyReason: String? = null
     private var heldBy: String? = null
     private var banUntil: String? = null
+    private var closesAt: String? = null
+    private var maxPesos: Int? = null
     private var runningTotalSec: Long = 0
     private var runningTotalPesos: Int = 0
 
@@ -67,7 +69,12 @@ class ClaimTracker(
                         // the countdown without resetting running totals.
                         windowSec = result.windowSec?.toLong() ?: 60L
                         grantedAtElapsedMs = elapsedRealtimeMs()
+                        val previousClosesAt = closesAt
                         resetDenyLocked()
+                        // A refresh without the closing fields keeps the ones
+                        // from the original grant.
+                        closesAt = result.closesAt ?: previousClosesAt
+                        maxPesos = result.maxPesos ?: maxPesos
                     } else {
                         status = ClaimStatus.Granted
                         claimId = result.claimId
@@ -77,14 +84,17 @@ class ClaimTracker(
                         runningTotalSec = 0
                         runningTotalPesos = 0
                         resetDenyLocked()
+                        closesAt = result.closesAt
+                        maxPesos = result.maxPesos
                     }
                 }
                 "denied" -> {
                     status = ClaimStatus.Denied
+                    resetGrantLocked()
                     denyReason = result.reason
                     heldBy = result.heldBy
                     banUntil = result.banUntil
-                    resetGrantLocked()
+                    closesAt = result.closesAt
                 }
             }
         }
@@ -162,7 +172,9 @@ class ClaimTracker(
             heldBy = heldBy,
             runningTotalSec = runningTotalSec,
             runningTotalPesos = runningTotalPesos,
-            banUntil = banUntil
+            banUntil = banUntil,
+            closesAt = closesAt,
+            maxPesos = maxPesos
         )
     }
 
@@ -173,12 +185,15 @@ class ClaimTracker(
         grantedAtElapsedMs = 0
         runningTotalSec = 0
         runningTotalPesos = 0
+        closesAt = null
+        maxPesos = null
     }
 
     private fun resetDenyLocked() {
         denyReason = null
         heldBy = null
         banUntil = null
+        closesAt = null
     }
 
     private fun emit() {

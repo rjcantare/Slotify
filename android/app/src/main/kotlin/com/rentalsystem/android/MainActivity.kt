@@ -32,6 +32,7 @@ import com.rentalsystem.android.admin.AdminAccessGate
 import com.rentalsystem.android.admin.TabletAdminPasswordVerifier
 import com.rentalsystem.android.claims.ClaimStatus
 import com.rentalsystem.android.claims.ClaimTrackerState
+import com.rentalsystem.android.claims.ClosingTimeText
 import com.rentalsystem.android.mqtt.CreditMessage
 import com.rentalsystem.android.mqtt.MqttConnectionStatus
 import com.rentalsystem.android.mqtt.RateConfigMessage
@@ -1816,6 +1817,7 @@ class MainActivity : Activity() {
             ClaimStatus.Denied -> when (claim.denyReason) {
                 "slot_in_use" -> "Coin slot in use. Please wait."
                 "abuse_ban" -> buildAndroidBanMessage(claim.banUntil)
+                ClosingTimeText.DenyReason -> ClosingTimeText.deniedMessage(claim.closesAt)
                 else -> "Coin slot unavailable. Please ask staff."
             }
             ClaimStatus.TimedOut -> if (hasActiveTime) {
@@ -1847,7 +1849,10 @@ class MainActivity : Activity() {
                 " Received ${formatPesos(claim.runningTotalPesos)}."
             else -> ""
         }
-        return "$prefix - ${claim.grantedRemainingSec}s left.$progress"
+        val limit = ClosingTimeText.grantedLimit(claim.maxPesos, claim.closesAt)
+            ?.let { " $it" }
+            .orEmpty()
+        return "$prefix - ${claim.grantedRemainingSec}s left.$progress$limit"
     }
 
     private fun requestCoinSlot() {

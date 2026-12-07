@@ -43,6 +43,48 @@ class ClaimTrackerTest {
     }
 
     @Test
+    fun grantKeepsClosingTimeLimit() {
+        tracker.startPending("r-1")
+        tracker.apply(
+            ClaimResultMessage(
+                requestId = "r-1",
+                result = "granted",
+                claimId = "c-1",
+                windowSec = 60,
+                closesAt = "22:00",
+                maxPesos = 8
+            )
+        )
+
+        val state = tracker.getCurrentState()
+        assertEquals("22:00", state.closesAt)
+        assertEquals(8, state.maxPesos)
+
+        tracker.reset()
+        assertEquals(null, tracker.getCurrentState().closesAt)
+        assertEquals(null, tracker.getCurrentState().maxPesos)
+    }
+
+    @Test
+    fun closingTimeDenialStoresClosesAt() {
+        tracker.startPending("r-1")
+        tracker.apply(
+            ClaimResultMessage(
+                requestId = "r-1",
+                result = "denied",
+                reason = "closing_time",
+                closesAt = "22:00"
+            )
+        )
+
+        val state = tracker.getCurrentState()
+        assertEquals(ClaimStatus.Denied, state.status)
+        assertEquals("closing_time", state.denyReason)
+        assertEquals("22:00", state.closesAt)
+        assertEquals(null, state.maxPesos)
+    }
+
+    @Test
     fun deniedClaimStoresReasonAndHeldBy() {
         tracker.startPending("r-1")
         tracker.apply(
