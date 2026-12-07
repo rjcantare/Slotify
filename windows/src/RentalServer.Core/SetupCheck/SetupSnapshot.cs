@@ -83,4 +83,13 @@ public sealed record SetupSnapshot
 
     /// <summary>True when the PC/tablet admin password is still the public default; null if unknown.</summary>
     public bool? DefaultAdminPassword { get; init; }
+
+    /// <summary>
+    /// Server clock minus internet time, in seconds (positive = server ahead);
+    /// null when it couldn't be checked (offline).
+    /// </summary>
+    public double? ClockOffsetSeconds { get; init; }
+
+    /// <summary>Closing-time enforcement is on (a wrong clock then blocks coins at the wrong time).</summary>
+    public bool ClosingTimeOn { get; init; }
 }

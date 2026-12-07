@@ -522,7 +522,8 @@ public sealed class ServerHost : IAsyncDisposable
             MdnsRunning: MdnsRunning,
             Stations: stations,
             Acceptors: acceptors,
-            DefaultAdminPassword: defaultPassword)));
+            DefaultAdminPassword: defaultPassword,
+            ClosingTimeOn: ClosingTime.Config.Enabled)));
     }
 
     // ---------- Inbound MQTT handlers ----------

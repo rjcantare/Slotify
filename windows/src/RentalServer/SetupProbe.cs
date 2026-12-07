@@ -30,7 +30,8 @@ public static class SetupProbe
         bool MdnsRunning,
         IReadOnlyList<StationRecord> Stations,
         IReadOnlyList<AcceptorRecord> Acceptors,
-        bool? DefaultAdminPassword);
+        bool? DefaultAdminPassword,
+        bool ClosingTimeOn = false);
 
     // Names the server installer gives its firewall rules (windows/installer/server.iss).
     private const string MqttRuleName = "RentalSystem Broker (MQTT 1883)";
@@ -41,6 +42,33 @@ public static class SetupProbe
         "Hyper-V", "vEthernet", "VMware", "VirtualBox", "Loopback", "VPN", "TAP-", "WireGuard",
         "ZeroTier", "Tailscale", "Hamachi", "Radmin", "OpenVPN", "Npcap", "WSL"
     };
+
+    // Server clock vs internet time, from the HTTP Date header of GitHub (the
+    // same site the update checker already uses; nothing about the shop is
+    // sent). Null when offline. Accurate to about a second, which is plenty
+    // for a 5-minute tolerance.
+    private static double? ProbeClockOffsetSeconds()
+    {
+        try
+        {
+            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(4) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("Slotify-Server-CheckSetup");
+            var sent = DateTimeOffset.UtcNow;
+            using var response = http.Send(new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Head, "https://github.com/"));
+            var received = DateTimeOffset.UtcNow;
+            if (response.Headers.Date is not { } internetNow)
+            {
+                return null;
+            }
+
+            var midpoint = sent + (received - sent) / 2;
+            return (midpoint - internetNow).TotalSeconds;
+        }
+        catch
+        {
+            return null;
+        }
+    }
 
     public static SetupSnapshot Gather(ServerState state)
     {
@@ -72,7 +100,9 @@ public static class SetupProbe
             CoinBoxes = state.Acceptors
                 .Select(a => new CoinBoxInfo(a.AcceptorId, a.IsOnline, ParseTime(a.LastSeenAt), a.FirmwareVersion))
                 .ToList(),
-            DefaultAdminPassword = state.DefaultAdminPassword
+            DefaultAdminPassword = state.DefaultAdminPassword,
+            ClockOffsetSeconds = ProbeClockOffsetSeconds(),
+            ClosingTimeOn = state.ClosingTimeOn
         };
     }
 

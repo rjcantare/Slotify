@@ -253,4 +253,16 @@ public sealed class SetupCheckerTests
         Assert.DoesNotContain("admin@123", report);
         Assert.DoesNotContain("Antivirus", report);
     }
+
+    [Theory]
+    [InlineData(null, CheckStatus.Info)]
+    [InlineData(30.0, CheckStatus.Pass)]
+    [InlineData(-299.0, CheckStatus.Pass)]
+    [InlineData(600.0, CheckStatus.Warn)]
+    [InlineData(-3600.0, CheckStatus.Warn)]
+    public void Server_clock_is_checked_against_internet_time(double? offset, CheckStatus expected)
+    {
+        var results = SetupChecker.Evaluate(Healthy() with { ClockOffsetSeconds = offset });
+        Assert.Equal(expected, Find(results, "Server clock").Status);
+    }
 }

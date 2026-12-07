@@ -39,7 +39,40 @@ public static class SetupChecker
         CheckUnits(s, results);
         CheckCoinBox(s, results);
         CheckSecurity(s, results);
+        CheckClock(s, results);
         return results;
+    }
+
+    // ---- Clock --------------------------------------------------------------
+
+    /// <summary>More than this many seconds off internet time is a warning.</summary>
+    public const int ClockToleranceSeconds = 300;
+
+    private static void CheckClock(SetupSnapshot s, List<SetupCheckResult> r)
+    {
+        const string area = "Clock";
+        const string title = "Server clock";
+
+        if (s.ClockOffsetSeconds is not { } offset)
+        {
+            r.Add(new(area, title, CheckStatus.Info,
+                "Couldn't compare the clock with internet time (no internet?)."));
+            return;
+        }
+
+        var off = Math.Abs(offset);
+        if (off <= ClockToleranceSeconds)
+        {
+            r.Add(new(area, title, CheckStatus.Pass, $"Correct (within {Math.Round(off)} s of internet time)."));
+            return;
+        }
+
+        var minutes = (int)Math.Round(off / 60);
+        var direction = offset > 0 ? "ahead" : "behind";
+        r.Add(new(area, title, CheckStatus.Warn,
+            $"The server clock is {minutes} min {direction}." +
+            (s.ClosingTimeOn ? " Closing time uses this clock, so coins would stop at the wrong time." : " Reports and backups use this clock."),
+            "Set the time in Windows: Settings → Time & language → Date & time → turn on \"Set time automatically\" and click \"Sync now\"."));
     }
 
     // ---- 1. MQTT broker ----------------------------------------------------
