@@ -21,8 +21,23 @@ public sealed record ClaimTrackerState(
     string? HeldBy,
     long RunningTotalSec,
     int RunningTotalPesos,
-    string? BanUntil)
+    string? BanUntil,
+    // Closing time (server, 2026-12-07): shop closing time "HH:mm" on a
+    // "closing_time" denial or a granted claim; MaxPesos = most pesos this
+    // claim can take before the server closes the slot. Null when off.
+    string? ClosesAt = null,
+    int? MaxPesos = null)
 {
+    /// <summary>Text for a "closing_time" denial.</summary>
+    public string ClosingDenyText =>
+        ClosesAt is null ? "Closing soon. Coins are off." : $"Closing at {ClosesAt}. Coins are off.";
+
+    /// <summary>"Max ₱X, closes at HH:mm" when both are known, else null.</summary>
+    public string? ClosingCapText =>
+        Status == ClaimStatus.Granted && ClosesAt is not null && MaxPesos is not null
+            ? $"Max ₱{MaxPesos}, closes at {ClosesAt}"
+            : null;
+
     public static ClaimTrackerState Idle { get; } =
         new(ClaimStatus.Idle, null, null, null, 0, 0, null, null, 0, 0, null);
 

@@ -284,9 +284,10 @@ public partial class LockOverlayWindow : Window, IDisposable
             case ClaimStatus.Granted:
                 InsertCoinButton.IsEnabled = false;
                 InsertCoinButton.Content = $"DROP COINS ({state.GrantedRemainingSec}s)";
-                ClaimStatusText.Text = state.CanShowDoneButton
+                ClaimStatusText.Text = (state.CanShowDoneButton
                     ? "Drop coins now. Press DONE when finished."
-                    : "Drop coins now.";
+                    : "Drop coins now.")
+                    + (state.ClosingCapText is { } cap ? $"\n{cap}" : string.Empty);
                 break;
 
             case ClaimStatus.Denied:
@@ -302,6 +303,7 @@ public partial class LockOverlayWindow : Window, IDisposable
                     "no_acceptor_online" => "Coin acceptor offline. Please try again later.",
                     "station_unknown" => "This station is not set up. Please ask staff.",
                     "abuse_ban" => BuildBanMessage(state.BanUntil),
+                    "closing_time" => state.ClosingDenyText,
                     _ => "Coin slot unavailable. Please ask staff."
                 };
                 break;

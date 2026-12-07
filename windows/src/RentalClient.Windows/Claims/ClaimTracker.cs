@@ -25,6 +25,8 @@ public sealed class ClaimTracker
     private string? _denyReason;
     private string? _heldBy;
     private string? _banUntil;
+    private string? _closesAt;
+    private int? _maxPesos;
     // S18b/S21b: running total accumulated during the current Granted window.
     // Driven by the host (MainWindow) calling AddRunningCoin on NewCreditApplied.
     private long _runningTotalSec;
@@ -81,6 +83,10 @@ public sealed class ClaimTracker
                     _runningTotalSec = 0;
                     _runningTotalPesos = 0;
                     ResetDenyStateLocked();
+                    // Only the first "granted" carries the closing cap; the
+                    // window-extension refreshes above keep it.
+                    _closesAt = result.ClosesAt;
+                    _maxPesos = result.MaxPesos;
                 }
             }
             else if (string.Equals(result.Result, "denied", StringComparison.Ordinal))
@@ -90,6 +96,7 @@ public sealed class ClaimTracker
                 _heldBy = result.HeldBy;
                 _banUntil = result.BanUntil;
                 ResetGrantStateLocked();
+                _closesAt = result.ClosesAt;
             }
         }
         Emit();
@@ -167,7 +174,9 @@ public sealed class ClaimTracker
             HeldBy: _heldBy,
             RunningTotalSec: _runningTotalSec,
             RunningTotalPesos: _runningTotalPesos,
-            BanUntil: _banUntil);
+            BanUntil: _banUntil,
+            ClosesAt: _closesAt,
+            MaxPesos: _maxPesos);
     }
 
     private void ResetGrantStateLocked()
@@ -178,6 +187,8 @@ public sealed class ClaimTracker
         _grantedAtTimestamp = 0;
         _runningTotalSec = 0;
         _runningTotalPesos = 0;
+        _maxPesos = null;
+        _closesAt = null;
     }
 
     private void ResetDenyStateLocked()

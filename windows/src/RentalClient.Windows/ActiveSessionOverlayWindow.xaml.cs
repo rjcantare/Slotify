@@ -311,6 +311,14 @@ public partial class ActiveSessionOverlayWindow : Window
 
     private void UpdateAddTimeAccumulation(ClaimTrackerState claimState)
     {
+        // Closing time: Add Time refused because even ₱1 would run past closing.
+        if (claimState.Status == ClaimStatus.Denied && claimState.DenyReason == "closing_time")
+        {
+            AddTimeAccumulationText.Text = claimState.ClosingDenyText;
+            AddTimeAccumulationText.Visibility = Visibility.Visible;
+            return;
+        }
+
         if (claimState.Status != ClaimStatus.Granted)
         {
             AddTimeAccumulationText.Visibility = Visibility.Collapsed;
@@ -318,7 +326,8 @@ public partial class ActiveSessionOverlayWindow : Window
         }
 
         AddTimeAccumulationText.Text =
-            $"₱{claimState.RunningTotalPesos} +{FormatDuration(claimState.RunningTotalSec)}";
+            $"₱{claimState.RunningTotalPesos} +{FormatDuration(claimState.RunningTotalSec)}" +
+            (claimState.ClosingCapText is { } cap ? $"  ·  {cap}" : string.Empty);
         AddTimeAccumulationText.Visibility = Visibility.Visible;
     }
 

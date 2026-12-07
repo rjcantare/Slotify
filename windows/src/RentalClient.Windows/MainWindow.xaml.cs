@@ -1096,6 +1096,7 @@ public partial class MainWindow : Window
             "slot_in_use" => "slot in use, please wait",
             "no_acceptor_online" => "coin acceptor offline",
             "station_unknown" => "station not set up",
+            "closing_time" => state.ClosesAt is null ? "closing soon, coins are off" : $"closing at {state.ClosesAt}, coins are off",
             _ => "coin slot unavailable"
         };
 
