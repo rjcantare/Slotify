@@ -795,7 +795,7 @@ public sealed class ServerHost : IAsyncDisposable
         if (report.State is BackupState.Completed or BackupState.Failed)
         {
             Activity.Add(report.State == BackupState.Completed,
-                report.State == BackupState.Completed ? "Tapos ang backup." : $"Hindi natapos ang backup: {report.Error}");
+                report.State == BackupState.Completed ? "Backup finished." : $"Backup failed: {report.Error}");
         }
 
         BackupStatusChanged?.Invoke(this, report);

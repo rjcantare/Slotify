@@ -26,7 +26,7 @@
   function render(d) {
     set("hlBroker", d.brokerConnected ? "Connected" : "Disconnected", d.brokerConnected ? "hl-ok" : "hl-bad");
     $("hlReconnect").hidden = d.brokerConnected;
-    if (!d.acceptors.length) { set("hlAcceptor", "Wala pa", "muted"); $("hlAcceptorSub").textContent = "Walang coin box na nakarehistro"; }
+    if (!d.acceptors.length) { set("hlAcceptor", "None", "muted"); $("hlAcceptorSub").textContent = "No coin box registered"; }
     else {
       var on = d.acceptors.some(function (a) { return a.isOnline; });
       set("hlAcceptor", on ? "Online" : "Offline", on ? "hl-ok" : "hl-bad");
@@ -35,8 +35,8 @@
       }).join("; ");
     }
     $("hlLedOff").disabled = !d.acceptors.some(function (a) { return a.isOnline; });
-    if (d.database) { set("hlDb", d.database.sizeMb + " MB", "hl-ok"); $("hlDbSub").textContent = "SQLite, WAL " + (d.database.wal ? "oo" : "wala"); }
-    else { set("hlDb", "Wala", "hl-bad"); $("hlDbSub").textContent = "Hindi makita ang database"; }
+    if (d.database) { set("hlDb", d.database.sizeMb + " MB", "hl-ok"); $("hlDbSub").textContent = "SQLite, WAL " + (d.database.wal ? "yes" : "no"); }
+    else { set("hlDb", "Missing", "hl-bad"); $("hlDbSub").textContent = "Database not found"; }
     set("hlPending", String(d.pendingCredits), d.pendingCredits ? "hl-warn" : "hl-ok");
 
     var body = $("hlRows");
@@ -45,9 +45,9 @@
       var tr = el("tr");
       tr.appendChild(el("td", null, s.stationId));
       tr.appendChild(el("td", null, s.deviceType === "pc" ? "PC" : s.deviceType === "tab" ? "Tablet" : "Phone"));
-      var on = el("td"); on.appendChild(el("span", "tag " + (s.isOnline ? "t-green" : "t-slate"), s.isOnline ? "Oo" : "Hindi")); tr.appendChild(on);
+      var on = el("td"); on.appendChild(el("span", "tag " + (s.isOnline ? "t-green" : "t-slate"), s.isOnline ? "Yes" : "No")); tr.appendChild(on);
       tr.appendChild(el("td", "num", s.appVersion));
-      tr.appendChild(el("td", null, s.state === "active" ? "May oras" : s.state === "locked" ? "Naka-lock" : "Walang session"));
+      tr.appendChild(el("td", null, s.state === "active" ? "Has time" : s.state === "locked" ? "Locked" : "No session"));
       tr.appendChild(el("td", "r num", s.remaining == null ? "—" : hms(Math.max(0, s.remaining))));
       body.appendChild(tr);
     });
@@ -55,7 +55,7 @@
 
   function load() {
     fetch("/api/health").then(function (r) { return r.json(); }).then(render)
-      .catch(function () { $("hlSub").textContent = "Hindi makuha ang health info."; });
+      .catch(function () { $("hlSub").textContent = "Couldn't load health info."; });
   }
 
   $("hlRefresh").addEventListener("click", load);
@@ -66,7 +66,7 @@
     post("/api/acceptor/led-off").then(function (res) { toast(res.ok, res.message); load(); });
   });
   $("hlExport").addEventListener("click", function () {
-    var b = this; b.disabled = true; b.textContent = "Ine-export…";
+    var b = this; b.disabled = true; b.textContent = "Exporting…";
     post("/api/diagnostics").then(function (res) { toast(res.ok, res.message); })
       .catch(function (e) { toast(false, e.message); })
       .then(function () { b.disabled = false; b.textContent = "Export diagnostics"; });

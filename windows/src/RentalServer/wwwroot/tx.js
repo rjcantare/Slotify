@@ -4,10 +4,10 @@
   "use strict";
 
   var LABEL = {
-    coin_credit: ["Barya", "t-amber"], admin_credit: ["Admin, dagdag", "t-violet"], admin_remove_time: ["Admin, bawas", "t-orange"],
-    claim_granted: ["Bukas ang coin slot", "t-slate"], claim_ended: ["Sarado ang coin slot", "t-slate"],
-    claim_cancelled: ["Na-cancel ang claim", "t-slate"], claim_expired: ["Nag-expire ang claim", "t-slate"],
-    session_locked: ["Na-lock", "t-red"], rate_published: ["Rates", "t-green"], pc_policy_published: ["PC policy", "t-green"]
+    coin_credit: ["Coin", "t-amber"], admin_credit: ["Admin, added", "t-violet"], admin_remove_time: ["Admin, removed", "t-orange"],
+    claim_granted: ["Coin slot opened", "t-slate"], claim_ended: ["Coin slot closed", "t-slate"],
+    claim_cancelled: ["Claim cancelled", "t-slate"], claim_expired: ["Claim expired", "t-slate"],
+    session_locked: ["Locked", "t-red"], rate_published: ["Rates", "t-green"], pc_policy_published: ["PC policy", "t-green"]
   };
   var loaded = false;
 
@@ -28,10 +28,10 @@
   function load() {
     var q = params();
     $("txCsv").href = "/api/transactions.csv" + (q ? "?" + q : "");
-    $("txTotals").textContent = "Kinukuha…";
+    $("txTotals").textContent = "Loading…";
     fetch("/api/transactions" + (q ? "?" + q : "")).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(render)
-      .catch(function () { $("txTotals").textContent = "Hindi makuha ang records."; });
+      .catch(function () { $("txTotals").textContent = "Couldn't load records."; });
   }
 
   function render(d) {
@@ -39,8 +39,8 @@
     if (sel.options.length === 1) {
       d.types.forEach(function (t) { var o = el("option", null, (LABEL[t] || [t])[0]); o.value = t; sel.appendChild(o); });
     }
-    $("txTotals").textContent = d.total + " record" + (d.truncated ? " (pinakabagong 1,000 ang ipinapakita; nasa CSV ang lahat)" : "") +
-      ". Kabuuang ₱" + d.totalPesos + ", oras na nadagdag " + dur(d.totalSeconds) + ".";
+    $("txTotals").textContent = d.total + " records" + (d.truncated ? " (showing the newest 1,000; the CSV has all)" : "") +
+      ". Total ₱" + d.totalPesos + ", time added " + dur(d.totalSeconds) + ".";
     var body = $("txRows");
     body.textContent = "";
     d.rows.slice().reverse().forEach(function (r) { // newest first on screen; CSV keeps id order
@@ -53,7 +53,7 @@
       tr.appendChild(el("td", "r num", r.amountPesos != null ? String(r.amountPesos) : ""));
       tr.appendChild(el("td", "r num", r.secondsCredited ? dur(r.secondsCredited) : ""));
       var pl = el("td", "payload", r.payload);
-      pl.title = "Pindutin para makita ang buo";
+      pl.title = "Click to see all";
       pl.addEventListener("click", function () { pl.classList.toggle("open"); });
       tr.appendChild(pl);
       body.appendChild(tr);
@@ -65,7 +65,7 @@
   $("txVerify").addEventListener("click", function () {
     var b = this;
     b.disabled = true;
-    b.textContent = "Sinusuri…";
+    b.textContent = "Checking…";
     fetch("/api/transactions/verify", { method: "POST", headers: { "Content-Type": "application/json", "X-Slotify-Panel": "1" }, body: "{}" })
       .then(function (r) { return r.json(); })
       .then(function (res) {
@@ -76,7 +76,7 @@
         t.appendChild(el("span", null, res.message));
         setTimeout(function () { t.className = "toast"; }, 7000);
       })
-      .then(function () { b.disabled = false; b.textContent = "Suriin ang chain"; });
+      .then(function () { b.disabled = false; b.textContent = "Verify chain"; });
   });
 
   document.addEventListener("slotify:view", function (e) {

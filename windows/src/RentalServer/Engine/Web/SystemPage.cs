@@ -29,10 +29,10 @@ internal static class SystemPage
             var report = await host.RunBackupAsync("manual", ct);
             var (ok, message) = report.State switch
             {
-                BackupState.Completed => (true, "Tapos ang backup."),
-                BackupState.Busy => (false, "May backup na tumatakbo pa."),
-                BackupState.Failed => (false, $"Hindi natapos ang backup: {report.Error}"),
-                _ => (false, "Hindi natapos ang backup.")
+                BackupState.Completed => (true, "Backup finished."),
+                BackupState.Busy => (false, "A backup is already running."),
+                BackupState.Failed => (false, $"Backup failed: {report.Error}"),
+                _ => (false, "Backup didn't finish.")
             };
             return Results.Json(new ActionResult(ok, message), json);
         });
@@ -45,11 +45,11 @@ internal static class SystemPage
             {
                 Directory.CreateDirectory(host.BackupOptions.BackupRootPath);
                 Process.Start(new ProcessStartInfo { FileName = host.BackupOptions.BackupRootPath, UseShellExecute = true });
-                return Results.Json(new ActionResult(true, "Binuksan ang backup folder."), json);
+                return Results.Json(new ActionResult(true, "Opened the backup folder."), json);
             }
             catch (Exception ex)
             {
-                return Results.Json(new ActionResult(false, $"Hindi mabuksan ang folder: {ex.Message}"), json);
+                return Results.Json(new ActionResult(false, $"Couldn't open the folder: {ex.Message}"), json);
             }
         });
 
@@ -70,7 +70,7 @@ internal static class SystemPage
         {
             if (Interlocked.Exchange(ref _installing, 1) == 1)
             {
-                return Results.Json(new ActionResult(false, "Nag-i-install na ng update."), json);
+                return Results.Json(new ActionResult(false, "An update is already installing."), json);
             }
 
             try
@@ -79,13 +79,13 @@ internal static class SystemPage
                 var check = await updater.CheckAsync(ct);
                 if (check.State != UpdateCheckState.Available || check.Manifest is null)
                 {
-                    return Results.Json(new ActionResult(false, $"Walang bagong update (naka-install: {check.CurrentVersion})."), json);
+                    return Results.Json(new ActionResult(false, $"No new update (installed: {check.CurrentVersion})."), json);
                 }
 
                 var staged = await updater.DownloadAndStageAsync(check.Manifest, ct);
                 if (staged.Result == StageResult.HashMismatch)
                 {
-                    return Results.Json(new ActionResult(false, "Sira ang na-download (SHA-256 mismatch). Hindi ito in-install."), json);
+                    return Results.Json(new ActionResult(false, "The download is damaged (SHA-256 mismatch). It was not installed."), json);
                 }
 
                 // On a UAC-on PC Windows asks for permission on the server
@@ -93,12 +93,12 @@ internal static class SystemPage
                 if (!ServerUpdater.LaunchSwap(staged))
                 {
                     return Results.Json(new ActionResult(false,
-                        "Na-cancel ang update. Kailangan nito ng admin: pindutin ulit at piliin ang Yes sa Windows prompt."), json);
+                        "Update cancelled. It needs admin rights: click again and choose Yes on the Windows prompt."), json);
                 }
 
                 host.RequestRestartForUpdate();
                 return Results.Json(new ActionResult(true,
-                    $"Ini-install ang v{check.AvailableVersion}. Magre-restart ang server; babalik ang page pagkatapos."), json);
+                    $"Installing v{check.AvailableVersion}. The server will restart; this page comes back after."), json);
             }
             finally
             {

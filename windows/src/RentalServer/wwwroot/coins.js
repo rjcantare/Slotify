@@ -5,10 +5,10 @@
 
   var SVG = "http://www.w3.org/2000/svg";
   var peso = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 0 });
-  var dayFmt = new Intl.DateTimeFormat("fil-PH", { weekday: "long", month: "long", day: "numeric" });
+  var dayFmt = new Intl.DateTimeFormat("en-PH", { weekday: "long", month: "long", day: "numeric" });
   var KIND = {
-    "starter": ["Unang hulog", "t-amber"], "addtime": ["Dagdag oras", "t-amber"], "coin": ["Coin box", "t-amber"],
-    "admin-add": ["Admin, libre", "t-violet"], "admin-remove": ["Admin, bawas", "t-orange"]
+    "starter": ["First coin", "t-amber"], "addtime": ["Add-time coin", "t-amber"], "coin": ["Coin box", "t-amber"],
+    "admin-add": ["Admin, free", "t-violet"], "admin-remove": ["Admin, removed", "t-orange"]
   };
   var TYPE = { pc: ["PC", "t-amber"], tab: ["Tablet", "t-violet"], phn: ["Phone", "t-green"] };
 
@@ -84,7 +84,7 @@
     var q = day ? "?date=" + encodeURIComponent(day) : "";
     fetch("/api/coins" + q).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (d) { data = d; render(); })
-      .catch(function () { $("coinsSub").textContent = "Hindi makuha ang data. Subukan ulit."; });
+      .catch(function () { $("coinsSub").textContent = "Couldn't load the data. Try again."; });
   }
 
   // ---------- Render ----------
@@ -93,30 +93,30 @@
     var d = data;
     var p = d.date.split("-"), date = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
     $("coinsSub").textContent = dayFmt.format(date);
-    $("cTotalLbl").textContent = d.isToday ? "Kabuuan ngayong araw" : "Kabuuan sa araw na ito";
+    $("cTotalLbl").textContent = d.isToday ? "Total today" : "Total for this day";
     $("cTotal").textContent = peso.format(d.totalPesos);
     var prevTotal = d.previousDayPesosByHour.reduce(function (a, b) { return a + b; }, 0);
-    var sub = d.coinDrops + " hulog";
+    var sub = d.coinDrops + " coin drops";
     if (prevTotal > 0 || d.totalPesos > 0) {
       var diff = d.totalPesos - prevTotal;
-      sub += ", " + (diff >= 0 ? "▲ " : "▼ ") + peso.format(Math.abs(diff)) + " kumpara sa araw bago nito";
+      sub += ", " + (diff >= 0 ? "▲ " : "▼ ") + peso.format(Math.abs(diff)) + " vs the day before";
     }
     $("cTotalSub").textContent = sub;
 
     var hours = d.pesosByHour, peak = -1;
     hours.forEach(function (v, i) { if (v > 0 && (peak < 0 || v > hours[peak])) peak = i; });
     $("cPeak").textContent = peak < 0 ? "—" : hourLabel(peak);
-    $("cPeakSub").textContent = peak < 0 ? "wala pang hulog" : peso.format(hours[peak]) + " sa isang oras";
+    $("cPeakSub").textContent = peak < 0 ? "no coins yet" : peso.format(hours[peak]) + " in one hour";
 
     var top = d.units[0];
     $("cTop").textContent = top ? top.name : "—";
-    $("cTopSub").textContent = top ? peso.format(top.pesos) + ", " + dur(top.seconds) : "wala pang hulog";
+    $("cTopSub").textContent = top ? peso.format(top.pesos) + ", " + dur(top.seconds) : "no coins yet";
 
     $("cAdminFree").textContent = dur(d.adminFreeSeconds);
-    $("cAdminFreeSub").textContent = d.adminFreeCount ? d.adminFreeCount + " beses, hindi kasama sa kita" : "hindi kasama sa kita";
+    $("cAdminFreeSub").textContent = d.adminFreeCount ? d.adminFreeCount + " times, not counted as sales" : "not counted as sales";
 
-    $("legNow").textContent = d.isToday ? "Ngayon" : "Araw na ito";
-    $("legPrev").textContent = d.isToday ? "Kahapon" : "Araw bago nito";
+    $("legNow").textContent = d.isToday ? "Today" : "This day";
+    $("legPrev").textContent = d.isToday ? "Yesterday" : "Day before";
     renderChart(d);
     renderSplit(d);
     renderRows();
@@ -204,7 +204,7 @@
       var unit = el("td"); unit.appendChild(el("b", null, e.stationId)); tr.appendChild(unit);
       var src = el("td"); src.appendChild(el("span", "tag " + k[1], k[0])); tr.appendChild(src);
       tr.appendChild(el("td", "r num", e.pesos ? peso.format(e.pesos) : "—"));
-      var added = e.belowMinimum ? "Kulang pa sa minimum"
+      var added = e.belowMinimum ? "Below minimum"
         : e.seconds ? (e.kind === "admin-remove" ? "−" : "") + dur(e.seconds) : "—";
       tr.appendChild(el("td", "r num" + (e.belowMinimum ? " warn-text" : ""), added));
       body.appendChild(tr);

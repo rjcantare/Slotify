@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -38,8 +38,8 @@
   <aside class="side">
     <div class="brand"><svg class="brand-mark" aria-hidden="true"><use href="#logo"/></svg><div><div class="t" translate="no">Slotify</div><div class="v" id="version">Server</div></div></div>
     <nav class="nav" aria-label="Main">
-      <a href="#units" data-view="units" class="on" aria-current="page"><svg aria-hidden="true"><use href="#i-grid"/></svg>Mga Unit</a>
-      <a href="#coins" data-view="coins"><svg aria-hidden="true"><use href="#i-coin"/></svg>Kita &amp; barya</a>
+      <a href="#units" data-view="units" class="on" aria-current="page"><svg aria-hidden="true"><use href="#i-grid"/></svg>Units</a>
+      <a href="#coins" data-view="coins"><svg aria-hidden="true"><use href="#i-coin"/></svg>Sales &amp; coins</a>
       <a href="#tx" data-view="tx"><svg aria-hidden="true"><use href="#i-list"/></svg>Transactions</a>
       <div class="sec">Settings</div>
       <a href="#rates" data-view="rates"><svg aria-hidden="true"><use href="#i-tag"/></svg>Rates</a>
@@ -47,55 +47,55 @@
       <a href="#tablets" data-view="tablets"><svg aria-hidden="true"><use href="#i-tablet"/></svg>Tablet apps</a>
       <div class="sec">Maintenance</div>
       <a href="#setup" data-view="setup"><svg aria-hidden="true"><use href="#i-check"/></svg>Check Setup<span class="nb" id="setupBadge" hidden></span></a>
-      <a href="#system" data-view="system"><svg aria-hidden="true"><use href="#i-cloud"/></svg>Backup &amp; updates<span class="nb am dot" id="updateDot" hidden title="May bagong update"></span></a>
+      <a href="#system" data-view="system"><svg aria-hidden="true"><use href="#i-cloud"/></svg>Backup &amp; updates<span class="nb am dot" id="updateDot" hidden title="Update available"></span></a>
       <a href="#health" data-view="health"><svg aria-hidden="true"><use href="#i-check"/></svg>Health</a>
     </nav>
     <div class="status">
-      <div class="l"><span class="live" id="liveDot"></span><span id="serverState">Kumokonekta…</span></div>
+      <div class="l"><span class="live" id="liveDot"></span><span id="serverState">Connecting…</span></div>
       <div class="m" id="serverMeta">&nbsp;</div>
-      <button class="theme-btn reconnect" id="reconnectBtn" type="button" hidden>↻ Kumonekta ulit sa broker</button>
+      <button class="theme-btn reconnect" id="reconnectBtn" type="button" hidden>↻ Reconnect to broker</button>
       <button class="theme-btn" id="themeBtn" type="button">☾ Dark mode</button>
     </div>
   </aside>
 
   <main class="main" id="main">
-    <div class="banner" id="banner" role="alert">Nawala ang koneksyon sa Slotify Server. Sinusubukang kumonekta ulit…</div>
+    <div class="banner" id="banner" role="alert">Lost connection to the Slotify Server. Trying to reconnect…</div>
     <section class="view" id="view-units">
     <div class="top">
-      <div><h1 id="greeting">Mga Unit</h1><div class="sub" id="subline">&nbsp;</div></div>
+      <div><h1 id="greeting">Units</h1><div class="sub" id="subline">&nbsp;</div></div>
       <span class="sp"></span>
       <span class="pill" id="coinPill"><span class="live"></span><span id="coinText">Coin box</span></span>
-      <button class="btn sm" type="button" id="pickBtn" aria-pressed="false">Pumili ng marami</button>
-      <button class="btn sm" type="button" id="idleBtn">⏻ Patayin ang idle PCs</button>
+      <button class="btn sm" type="button" id="pickBtn" aria-pressed="false">Select multiple</button>
+      <button class="btn sm" type="button" id="idleBtn">⏻ Shut down idle PCs</button>
     </div>
     <div class="content">
       <div class="kpis">
-        <div class="kpi hero"><div class="l">Kita ngayong araw</div><div class="n num" id="kSales">₱0</div><div class="s" id="kSalesSub">&nbsp;</div></div>
-        <div class="kpi"><div class="ic t-green"><svg aria-hidden="true"><use href="#i-grid"/></svg></div><div class="l">Ginagamit</div><div class="n num" id="kUse">0</div>
+        <div class="kpi hero"><div class="l">Sales today</div><div class="n num" id="kSales">₱0</div><div class="s" id="kSalesSub">&nbsp;</div></div>
+        <div class="kpi"><div class="ic t-green"><svg aria-hidden="true"><use href="#i-grid"/></svg></div><div class="l">In use</div><div class="n num" id="kUse">0</div>
           <div class="meter" aria-hidden="true"><i class="m-use" id="mUse"></i><i class="m-free" id="mFree"></i></div><div class="s" id="kUseSub">&nbsp;</div></div>
-        <div class="kpi"><div class="ic t-amber"><svg aria-hidden="true"><use href="#i-coin"/></svg></div><div class="l">Hulog ngayong araw</div><div class="n num" id="kDrops">0</div><div class="s" id="kDropsSub">&nbsp;</div></div>
-        <div class="kpi"><div class="ic t-orange"><svg aria-hidden="true"><use href="#i-clock"/></svg></div><div class="l">Malapit maubos</div><div class="n num" id="kLow">0</div><div class="s" id="kLowSub">wala pang 5 min</div></div>
+        <div class="kpi"><div class="ic t-amber"><svg aria-hidden="true"><use href="#i-coin"/></svg></div><div class="l">Coin drops today</div><div class="n num" id="kDrops">0</div><div class="s" id="kDropsSub">&nbsp;</div></div>
+        <div class="kpi"><div class="ic t-orange"><svg aria-hidden="true"><use href="#i-clock"/></svg></div><div class="l">Running low</div><div class="n num" id="kLow">0</div><div class="s" id="kLowSub">under 5 min left</div></div>
       </div>
       <div class="dash">
         <div>
           <div class="bar">
             <div class="seg" role="group" aria-label="Filter by state" id="stateFilter">
-              <span role="button" tabindex="0" data-f="all" aria-pressed="true">Lahat <b id="cAll">0</b></span>
-              <span role="button" tabindex="0" data-f="use" aria-pressed="false">Ginagamit <b id="cUse">0</b></span>
-              <span role="button" tabindex="0" data-f="free" aria-pressed="false">Bakante <b id="cFree">0</b></span>
+              <span role="button" tabindex="0" data-f="all" aria-pressed="true">All <b id="cAll">0</b></span>
+              <span role="button" tabindex="0" data-f="use" aria-pressed="false">In use <b id="cUse">0</b></span>
+              <span role="button" tabindex="0" data-f="free" aria-pressed="false">Free <b id="cFree">0</b></span>
               <span role="button" tabindex="0" data-f="off" aria-pressed="false">Offline <b id="cOff">0</b></span>
             </div>
             <span class="sp"></span>
             <div class="seg" role="group" aria-label="Filter by device" id="typeFilter">
-              <span role="button" tabindex="0" data-t="all" aria-pressed="true">Lahat</span>
+              <span role="button" tabindex="0" data-t="all" aria-pressed="true">All</span>
               <span role="button" tabindex="0" data-t="pc" aria-pressed="false">PC</span>
               <span role="button" tabindex="0" data-t="tab" aria-pressed="false">Tablet</span>
             </div>
           </div>
           <div class="grid" id="grid" aria-live="polite"></div>
           <div class="legend">
-            <span><i class="l-use"></i>Ginagamit</span><span><i class="l-low"></i>Malapit maubos</span>
-            <span><i class="l-coin"></i>Naghuhulog ng barya</span><span><i class="l-free"></i>Bakante / offline</span><span><i class="l-tab"></i>Tablet</span>
+            <span><i class="l-use"></i>In use</span><span><i class="l-low"></i>Running low</span>
+            <span><i class="l-coin"></i>Inserting coins</span><span><i class="l-free"></i>Free / offline</span><span><i class="l-tab"></i>Tablet</span>
           </div>
         </div>
         <aside class="sheet" id="sheet"></aside>
@@ -105,89 +105,89 @@
 
     <section class="view" id="view-coins" hidden>
       <div class="top">
-        <div><h1>Kita &amp; barya</h1><div class="sub" id="coinsSub">Lahat ng pumasok sa coin box</div></div>
+        <div><h1>Sales &amp; coins</h1><div class="sub" id="coinsSub">Everything that went into the coin box</div></div>
         <span class="sp"></span>
-        <div class="seg" role="group" aria-label="Araw" id="daySeg">
-          <span role="button" tabindex="0" data-d="0" aria-pressed="true">Ngayon</span>
-          <span role="button" tabindex="0" data-d="1" aria-pressed="false">Kahapon</span>
+        <div class="seg" role="group" aria-label="Day" id="daySeg">
+          <span role="button" tabindex="0" data-d="0" aria-pressed="true">Today</span>
+          <span role="button" tabindex="0" data-d="1" aria-pressed="false">Yesterday</span>
         </div>
-        <label class="datepick"><span class="sr">Pumili ng araw</span><input type="date" id="dayPick" class="inp"></label>
+        <label class="datepick"><span class="sr">Pick a day</span><input type="date" id="dayPick" class="inp"></label>
       </div>
       <div class="content">
         <div class="kpis">
-          <div class="kpi hero"><div class="l" id="cTotalLbl">Kabuuan ngayong araw</div><div class="n num" id="cTotal">₱0</div><div class="s" id="cTotalSub">&nbsp;</div></div>
+          <div class="kpi hero"><div class="l" id="cTotalLbl">Total today</div><div class="n num" id="cTotal">₱0</div><div class="s" id="cTotalSub">&nbsp;</div></div>
           <div class="kpi"><div class="ic t-amber"><svg aria-hidden="true"><use href="#i-clock"/></svg></div><div class="l">Peak hour</div><div class="n num" id="cPeak">—</div><div class="s" id="cPeakSub">&nbsp;</div></div>
           <div class="kpi"><div class="ic t-green"><svg aria-hidden="true"><use href="#i-pc"/></svg></div><div class="l">Top unit</div><div class="n num" id="cTop">—</div><div class="s" id="cTopSub">&nbsp;</div></div>
-          <div class="kpi"><div class="ic t-violet"><svg aria-hidden="true"><use href="#i-coin"/></svg></div><div class="l">Libreng oras (admin)</div><div class="n num" id="cAdminFree">0</div><div class="s" id="cAdminFreeSub">hindi kasama sa kita</div></div>
+          <div class="kpi"><div class="ic t-violet"><svg aria-hidden="true"><use href="#i-coin"/></svg></div><div class="l">Free time (admin)</div><div class="n num" id="cAdminFree">0</div><div class="s" id="cAdminFreeSub">not counted as sales</div></div>
         </div>
         <div class="two">
           <div class="card">
-            <div class="ch"><h3>Kita kada oras</h3><span class="sp"></span><span class="legend"><span><i class="l-coin"></i><span id="legNow">Ngayon</span></span><span><i class="l-prev"></i><span id="legPrev">Kahapon</span></span></span></div>
-            <svg id="area" class="area" viewBox="0 0 640 230" role="img" aria-label="Kita kada oras"></svg>
+            <div class="ch"><h3>Sales per hour</h3><span class="sp"></span><span class="legend"><span><i class="l-coin"></i><span id="legNow">Today</span></span><span><i class="l-prev"></i><span id="legPrev">Yesterday</span></span></span></div>
+            <svg id="area" class="area" viewBox="0 0 640 230" role="img" aria-label="Sales per hour"></svg>
           </div>
           <div class="card">
-            <div class="ch"><h3>Saan galing</h3></div>
+            <div class="ch"><h3>Where it came from</h3></div>
             <div class="split" id="split"></div>
             <table class="units-table"><tbody id="perUnit"></tbody></table>
           </div>
         </div>
         <div class="card list-card">
-          <div class="ch"><h3>Mga hulog</h3><span class="sp"></span><input class="inp" id="coinSearch" type="search" placeholder="Hanapin: PC-05, ₱20…" aria-label="Hanapin sa mga hulog" autocomplete="off"></div>
-          <table><thead><tr><th>Oras</th><th>Unit</th><th>Galing sa</th><th class="r">Halaga</th><th class="r">Oras na nadagdag</th></tr></thead><tbody id="coinRows"></tbody></table>
-          <div class="empty-row" id="coinEmpty" hidden>Wala pang hulog sa araw na ito.</div>
+          <div class="ch"><h3>Coin drops</h3><span class="sp"></span><input class="inp" id="coinSearch" type="search" placeholder="Search: PC-05, ₱20…" aria-label="Search coin drops" autocomplete="off"></div>
+          <table><thead><tr><th>Time</th><th>Unit</th><th>Source</th><th class="r">Amount</th><th class="r">Time added</th></tr></thead><tbody id="coinRows"></tbody></table>
+          <div class="empty-row" id="coinEmpty" hidden>No coin drops on this day.</div>
         </div>
       </div>
     </section>
 
     <section class="view" id="view-setup" hidden>
       <div class="top">
-        <div><h1>Check Setup</h1><div class="sub" id="setupSub">Sinusuri ang Mosquitto, firewall, network, auto-detect, PCs, tablets at coin box</div></div>
+        <div><h1>Check Setup</h1><div class="sub" id="setupSub">Checks Mosquitto, the firewall, network, auto-detect, PCs, tablets and the coin box</div></div>
         <span class="sp"></span>
         <button class="btn sm" type="button" id="setupCopy">Copy report</button>
-        <button class="btn ink" type="button" id="setupRun">I-check ulit</button>
+        <button class="btn ink" type="button" id="setupRun">Check again</button>
       </div>
       <div class="content">
         <div class="hero-check" id="setupHero">
           <svg class="score" viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="17" class="score-track"/><circle cx="21" cy="21" r="17" class="score-fill" id="setupRing"/><text x="21" y="24.5" text-anchor="middle" class="score-text" id="setupScore">…</text></svg>
-          <div><h2 id="setupTitle">Sinusuri…</h2><p id="setupLead">&nbsp;</p><div class="chips" id="setupChips"></div></div>
+          <div><h2 id="setupTitle">Checking…</h2><p id="setupLead">&nbsp;</p><div class="chips" id="setupChips"></div></div>
         </div>
-        <div class="card" id="setupProblems" hidden><div class="ch"><h3>Dapat ayusin</h3></div><div id="setupProblemList"></div></div>
-        <div class="card setup-ok" id="setupOkCard" hidden><div class="ch"><h3>Maayos</h3></div><div id="setupOkList"></div></div>
+        <div class="card" id="setupProblems" hidden><div class="ch"><h3>Needs fixing</h3></div><div id="setupProblemList"></div></div>
+        <div class="card setup-ok" id="setupOkCard" hidden><div class="ch"><h3>OK</h3></div><div id="setupOkList"></div></div>
       </div>
     </section>
 
     <section class="view" id="view-system" hidden>
       <div class="top">
-        <div><h1>Backup &amp; updates</h1><div class="sub">Safe ang data, laging bago ang Slotify</div></div>
+        <div><h1>Backup &amp; updates</h1><div class="sub">Keep your data safe and Slotify up to date</div></div>
       </div>
       <div class="content">
         <div class="half">
           <div class="card">
             <div class="upd-hero">
-              <span class="tag" id="updBadge">Sinusuri…</span>
+              <span class="tag" id="updBadge">Checking…</span>
               <div class="upd-ver num" id="updVersion">—</div>
               <div class="upd-sub" id="updSub">&nbsp;</div>
             </div>
             <div class="upd-body">
               <div class="warnbox" id="updWarn" hidden></div>
               <div class="confirm-row" id="updActions">
-                <button class="btn" type="button" id="updCheck">Tingnan ulit</button>
-                <button class="btn pri" type="button" id="updInstall" hidden>I-update ngayon</button>
+                <button class="btn" type="button" id="updCheck">Check again</button>
+                <button class="btn pri" type="button" id="updInstall" hidden>Update now</button>
               </div>
-              <p class="hint-box" id="updNote">Kusang tumitingin ng update bawat 15 minuto. Bine-verify (SHA-256) ang download bago i-install. Kung humingi ng permiso ang Windows sa server PC, pindutin ang Yes.</p>
+              <p class="hint-box" id="updNote">Checks for updates every 15 minutes. The download is verified (SHA-256) before it installs. If Windows asks for permission on the server PC, click Yes.</p>
             </div>
           </div>
           <div class="card">
             <div class="ch"><h3>Backup</h3><span class="sp"></span><span class="tag t-green" id="bkBadge">OK</span></div>
             <div class="bk-head">
               <div class="bk-ic t-green"><svg aria-hidden="true"><use href="#i-cloud"/></svg></div>
-              <div><div class="muted small">Huling backup</div><div class="bk-last num" id="bkLast">—</div><div class="muted small">Kusa araw-araw, 14 ang naka-save</div></div>
+              <div><div class="muted small">Last backup</div><div class="bk-last num" id="bkLast">—</div><div class="muted small">Automatic every day, last 14 kept</div></div>
             </div>
             <div class="bk-actions">
-              <button class="btn ink" type="button" id="bkRun">Mag-backup ngayon</button>
-              <button class="btn" type="button" id="bkOpen">Buksan ang folder</button>
+              <button class="btn ink" type="button" id="bkRun">Back up now</button>
+              <button class="btn" type="button" id="bkOpen">Open folder</button>
             </div>
-            <table><thead><tr><th>Backup</th><th class="r">Laki</th></tr></thead><tbody id="bkRows"></tbody></table>
+            <table><thead><tr><th>Backup</th><th class="r">Size</th></tr></thead><tbody id="bkRows"></tbody></table>
           </div>
         </div>
       </div>
@@ -195,10 +195,10 @@
 
     <section class="view" id="view-rates" hidden>
       <div class="top">
-        <div><h1>Rates</h1><div class="sub" id="ratesSub">Ilang minuto ang bawat piso</div></div>
+        <div><h1>Rates</h1><div class="sub" id="ratesSub">How much time each peso buys</div></div>
         <span class="sp"></span>
-        <button class="btn ghost" type="button" id="ratesReset">Ibalik</button>
-        <button class="btn pri" type="button" id="ratesSave" disabled>I-save ang rates</button>
+        <button class="btn ghost" type="button" id="ratesReset">Undo changes</button>
+        <button class="btn pri" type="button" id="ratesSave" disabled>Save rates</button>
       </div>
       <div class="content">
         <div class="dtabs" role="tablist" id="ratesTabs">
@@ -209,21 +209,21 @@
         <div class="two">
           <div>
             <div class="card">
-              <div class="ch"><h3>Unang hulog</h3><span class="tag t-slate">Naka-lock ang unit</span></div>
-              <label class="field"><span class="flabel">Minimum na hulog<small>Para ma-unlock. Kulang dito = wala pang oras</small></span><span class="inwrap"><span class="pre">₱</span><input class="inp num" type="number" min="1" step="1" inputmode="numeric" data-k="starterMaxPesos" name="starterMaxPesos" autocomplete="off"></span></label>
-              <label class="field"><span class="flabel">Oras sa minimum na hulog<small>Starter time</small></span><span class="inwrap"><input class="inp num" type="number" min="0.1" step="any" inputmode="decimal" data-k="starterSeconds" data-min="1" name="starterSeconds" autocomplete="off"><span class="post">min</span></span></label>
-              <label class="field"><span class="flabel">Normal rate simula sa<small>Mula rito, piso × oras kada ₱1</small></span><span class="inwrap"><span class="pre">₱</span><input class="inp num" type="number" min="2" step="1" inputmode="numeric" data-k="normalizedFromPesos" name="normalizedFromPesos" autocomplete="off"></span></label>
-              <label class="field"><span class="flabel">Oras kada ₱1<small>Pagkatapos ng minimum</small></span><span class="inwrap"><input class="inp num" type="number" min="0.1" step="any" inputmode="decimal" data-k="perPesoSeconds" data-min="1" name="perPesoSeconds" autocomplete="off"><span class="post">min</span></span></label>
+              <div class="ch"><h3>First coin</h3><span class="tag t-slate">Unit is locked</span></div>
+              <label class="field"><span class="flabel">Minimum coin<small>To unlock. Less than this gives no time yet</small></span><span class="inwrap"><span class="pre">₱</span><input class="inp num" type="number" min="1" step="1" inputmode="numeric" data-k="starterMaxPesos" name="starterMaxPesos" autocomplete="off"></span></label>
+              <label class="field"><span class="flabel">Time for the minimum coin<small>Starter time</small></span><span class="inwrap"><input class="inp num" type="number" min="0.1" step="any" inputmode="decimal" data-k="starterSeconds" data-min="1" name="starterSeconds" autocomplete="off"><span class="post">min</span></span></label>
+              <label class="field"><span class="flabel">Normal rate starts at<small>From here: pesos × time per ₱1</small></span><span class="inwrap"><span class="pre">₱</span><input class="inp num" type="number" min="2" step="1" inputmode="numeric" data-k="normalizedFromPesos" name="normalizedFromPesos" autocomplete="off"></span></label>
+              <label class="field"><span class="flabel">Time per ₱1<small>After the minimum</small></span><span class="inwrap"><input class="inp num" type="number" min="0.1" step="any" inputmode="decimal" data-k="perPesoSeconds" data-min="1" name="perPesoSeconds" autocomplete="off"><span class="post">min</span></span></label>
             </div>
             <div class="card rates-add">
-              <div class="ch"><h3>Dagdag oras</h3><span class="tag t-green">Habang may session</span></div>
+              <div class="ch"><h3>Add time</h3><span class="tag t-green">During a session</span></div>
               <div class="denoms" id="denoms"></div>
             </div>
           </div>
           <div class="card preview-card">
-            <div class="ch"><h3>Preview: ito ang makukuha ng customer</h3></div>
+            <div class="ch"><h3>Preview: what the customer gets</h3></div>
             <div class="receipt num" id="preview"></div>
-            <p class="hint-box rates-note">Pag-save, ipapadala agad sa lahat ng PC at tablet. Hindi magbabago ang oras ng mga naka-session na.</p>
+            <p class="hint-box rates-note">Saving sends the new rates to every PC and tablet right away. Sessions already running keep their time.</p>
             <p class="err-box" id="ratesErr" role="alert" hidden></p>
           </div>
         </div>
@@ -232,27 +232,27 @@
 
     <section class="view" id="view-policy" hidden>
       <div class="top">
-        <div><h1>PC &amp; coin slot policy</h1><div class="sub" id="polSub">Kilos ng PC pag naubos ang oras, at proteksyon ng coin slot</div></div>
+        <div><h1>PC &amp; coin slot policy</h1><div class="sub" id="polSub">What PCs do when time runs out, and coin slot protection</div></div>
         <span class="sp"></span>
-        <button class="btn ghost" type="button" id="polReset">Ibalik</button>
-        <button class="btn pri" type="button" id="polSave" disabled>I-save</button>
+        <button class="btn ghost" type="button" id="polReset">Undo changes</button>
+        <button class="btn pri" type="button" id="polSave" disabled>Save</button>
       </div>
       <div class="content">
         <div class="half">
           <div class="card">
-            <div class="ch"><h3>Mga PC</h3></div>
+            <div class="ch"><h3>PCs</h3></div>
             <label class="tg">
               <span class="ai t-amber"><svg aria-hidden="true"><use href="#i-lock"/></svg></span>
-              <span class="tx">Isara ang apps at games pag naubos ang oras<small>Para hindi na magamit ang naiwang laro pag naka-lock na</small></span>
+              <span class="tx">Close apps and games when time runs out<small>So a game left open can't be used after the PC locks</small></span>
               <input type="checkbox" class="switch" id="polAutoClose">
             </label>
             <label class="tg">
               <span class="ai t-red"><svg aria-hidden="true"><use href="#i-power"/></svg></span>
-              <span class="tx">I-shut down ang naka-lock na PC<small>Kapag walang oras at walang gumagamit nang matagal</small></span>
+              <span class="tx">Shut down locked PCs<small>When a PC has no time and nobody uses it for a while</small></span>
               <input type="checkbox" class="switch" id="polIdle">
             </label>
             <label class="tg sub-row" id="polIdleRow">
-              <span class="tx">Ilang minuto bago i-shut down<small>Default: 5 minuto</small></span>
+              <span class="tx">Minutes before shutting down<small>Default: 5 minutes</small></span>
               <span class="inwrap"><input class="inp num" type="number" min="1" step="1" inputmode="numeric" id="polIdleMin" autocomplete="off"><span class="post">min</span></span>
             </label>
           </div>
@@ -260,15 +260,15 @@
             <div class="ch"><h3>Coin slot</h3></div>
             <label class="tg">
               <span class="ai t-violet"><svg aria-hidden="true"><use href="#i-coin"/></svg></span>
-              <span class="tx">I-block ang paulit-ulit na bakanteng "Insert Coin"<small>Para sa nagbubukas ng coin slot nang hindi naghuhulog</small></span>
+              <span class="tx">Block repeated empty "Insert Coin"<small>For people who open the coin slot without inserting coins</small></span>
               <input type="checkbox" class="switch" id="polAbuse">
             </label>
             <label class="tg sub-row" id="polMaxRow">
-              <span class="tx">Ilang bakanteng bukas bago i-block<small>Default: 3</small></span>
+              <span class="tx">Empty openings before blocking<small>Default: 3</small></span>
               <span class="inwrap"><input class="inp num" type="number" min="1" step="1" inputmode="numeric" id="polMax" autocomplete="off"></span>
             </label>
             <label class="tg sub-row" id="polBanRow">
-              <span class="tx">Gaano katagal naka-block<small>Default: 2 minuto</small></span>
+              <span class="tx">Block for<small>Default: 2 minutes</small></span>
               <span class="inwrap"><input class="inp num" type="number" min="1" step="1" inputmode="numeric" id="polBan" autocomplete="off"><span class="post">min</span></span>
             </label>
           </div>
@@ -279,62 +279,62 @@
 
     <section class="view" id="view-tx" hidden>
       <div class="top">
-        <div><h1>Transactions</h1><div class="sub" id="txSub">Lahat ng naka-record: barya, admin, claim, rates at policy</div></div>
+        <div><h1>Transactions</h1><div class="sub" id="txSub">Everything on record: coins, admin actions, claims, rates and policy</div></div>
         <span class="sp"></span>
-        <button class="btn sm" type="button" id="txVerify">Suriin ang chain</button>
+        <button class="btn sm" type="button" id="txVerify">Verify chain</button>
         <a class="btn sm" id="txCsv" href="/api/transactions.csv" download>⇩ Export CSV</a>
       </div>
       <div class="content">
         <form class="card tx-filters" id="txForm">
-          <label>Mula<input class="inp" type="date" id="txFrom" name="from"></label>
-          <label>Hanggang<input class="inp" type="date" id="txTo" name="to"></label>
-          <label>Uri<select class="inp" id="txType" name="type"><option value="">Lahat</option></select></label>
-          <label>Unit<input class="inp" type="search" id="txStation" name="station" placeholder="hal. PC-05…" autocomplete="off" spellcheck="false"></label>
-          <button class="btn ink" type="submit">Hanapin</button>
+          <label>From<input class="inp" type="date" id="txFrom" name="from"></label>
+          <label>To<input class="inp" type="date" id="txTo" name="to"></label>
+          <label>Type<select class="inp" id="txType" name="type"><option value="">All</option></select></label>
+          <label>Unit<input class="inp" type="search" id="txStation" name="station" placeholder="e.g. PC-05…" autocomplete="off" spellcheck="false"></label>
+          <button class="btn ink" type="submit">Search</button>
         </form>
         <div class="tx-totals" id="txTotals" aria-live="polite">&nbsp;</div>
         <div class="card tx-card">
           <table>
-            <thead><tr><th>#</th><th>Oras</th><th>Uri</th><th>Unit</th><th class="r">₱</th><th class="r">Oras</th><th>Detalye</th></tr></thead>
+            <thead><tr><th>#</th><th>Time</th><th>Type</th><th>Unit</th><th class="r">₱</th><th class="r">Time</th><th>Details</th></tr></thead>
             <tbody id="txRows"></tbody>
           </table>
-          <div class="empty-row" id="txEmpty" hidden>Walang tugmang record.</div>
+          <div class="empty-row" id="txEmpty" hidden>No matching records.</div>
         </div>
       </div>
     </section>
 
     <section class="view" id="view-tablets" hidden>
       <div class="top">
-        <div><h1>Tablet apps</h1><div class="sub" id="tabSub">Mga app na puwedeng buksan ng customer sa tablet</div></div>
+        <div><h1>Tablet apps</h1><div class="sub" id="tabSub">Apps customers can open on the tablets</div></div>
         <span class="sp"></span>
-        <button class="btn ghost" type="button" id="tabReset">Ibalik</button>
-        <button class="btn pri" type="button" id="tabSave" disabled>I-save</button>
+        <button class="btn ghost" type="button" id="tabReset">Undo changes</button>
+        <button class="btn pri" type="button" id="tabSave" disabled>Save</button>
       </div>
       <div class="content">
         <div class="two">
           <div class="card">
-            <div class="ch"><h3>Pinapayagang apps</h3><span class="sp"></span><span class="muted small" id="tabCount"></span></div>
+            <div class="ch"><h3>Allowed apps</h3><span class="sp"></span><span class="muted small" id="tabCount"></span></div>
             <div class="tab-list" id="tabList"></div>
             <form class="tab-add" id="tabAdd">
-              <input class="inp" id="tabAddName" placeholder="Pangalan, hal. Mobile Legends…" aria-label="Pangalan ng app" autocomplete="off">
-              <input class="inp" id="tabAddPkg" placeholder="Package, hal. com.mobile.legends…" aria-label="Android package" autocomplete="off" spellcheck="false">
-              <button class="btn" type="submit">Idagdag</button>
+              <input class="inp" id="tabAddName" placeholder="Name, e.g. Mobile Legends…" aria-label="App name" autocomplete="off">
+              <input class="inp" id="tabAddPkg" placeholder="Package, e.g. com.mobile.legends…" aria-label="Android package" autocomplete="off" spellcheck="false">
+              <button class="btn" type="submit">Add</button>
             </form>
             <p class="err-box" id="tabErr" role="alert" hidden></p>
           </div>
           <div>
             <div class="card">
-              <div class="ch"><h3>I-import mula sa tablet</h3><span class="sp"></span><span class="muted small" id="impFrom"></span></div>
+              <div class="ch"><h3>Import from a tablet</h3><span class="sp"></span><span class="muted small" id="impFrom"></span></div>
               <div class="tab-list" id="impList"></div>
-              <div class="bk-actions"><button class="btn" type="button" id="impAdd" disabled>Idagdag ang napili</button></div>
+              <div class="bk-actions"><button class="btn" type="button" id="impAdd" disabled>Add selected</button></div>
             </div>
             <form class="card tab-pass" id="passForm" novalidate>
-              <div class="ch"><h3>Admin password ng tablet</h3></div>
-              <p class="muted small">Gamit ito para buksan ang maintenance sa tablet. 6 hanggang 64 na character.</p>
+              <div class="ch"><h3>Tablet admin password</h3></div>
+              <p class="muted small">Used to open maintenance mode on a tablet. 6 to 64 characters.</p>
               <input type="text" name="username" autocomplete="username" value="tablet-admin" hidden>
-              <label class="flabel">Bagong password<input class="inp" type="password" id="pass1" autocomplete="new-password" minlength="6" maxlength="64"></label>
-              <label class="flabel">Ulitin<input class="inp" type="password" id="pass2" autocomplete="new-password" minlength="6" maxlength="64"></label>
-              <button class="btn ink" type="submit">Palitan ang password</button>
+              <label class="flabel">New password<input class="inp" type="password" id="pass1" autocomplete="new-password" minlength="6" maxlength="64"></label>
+              <label class="flabel">Repeat<input class="inp" type="password" id="pass2" autocomplete="new-password" minlength="6" maxlength="64"></label>
+              <button class="btn ink" type="submit">Change password</button>
               <p class="err-box" id="passErr" role="alert" hidden></p>
             </form>
           </div>
@@ -344,22 +344,22 @@
 
     <section class="view" id="view-health" hidden>
       <div class="top">
-        <div><h1>Health</h1><div class="sub" id="hlSub">Kalagayan ng broker, coin box, database at mga unit</div></div>
+        <div><h1>Health</h1><div class="sub" id="hlSub">Broker, coin box, database and units</div></div>
         <span class="sp"></span>
-        <button class="btn sm" type="button" id="hlRefresh">I-refresh</button>
+        <button class="btn sm" type="button" id="hlRefresh">Refresh</button>
         <button class="btn sm" type="button" id="hlExport">Export diagnostics</button>
       </div>
       <div class="content">
         <div class="kpis hl-kpis">
-          <div class="kpi"><div class="l">MQTT broker</div><div class="n hl-n" id="hlBroker">—</div><div class="s"><button class="btn sm" type="button" id="hlReconnect">Kumonekta ulit</button></div></div>
+          <div class="kpi"><div class="l">MQTT broker</div><div class="n hl-n" id="hlBroker">—</div><div class="s"><button class="btn sm" type="button" id="hlReconnect">Reconnect</button></div></div>
           <div class="kpi"><div class="l">Coin box</div><div class="n hl-n" id="hlAcceptor">—</div><div class="s" id="hlAcceptorSub">&nbsp;</div></div>
           <div class="kpi"><div class="l">Database</div><div class="n hl-n" id="hlDb">—</div><div class="s" id="hlDbSub">&nbsp;</div></div>
-          <div class="kpi"><div class="l">Credits na hinihintay</div><div class="n hl-n" id="hlPending">—</div><div class="s">hindi pa sumasagot ang unit</div></div>
+          <div class="kpi"><div class="l">Credits waiting</div><div class="n hl-n" id="hlPending">—</div><div class="s">not confirmed by the unit yet</div></div>
         </div>
         <div class="card">
-          <div class="ch"><h3>Mga unit</h3><span class="sp"></span>
-            <button class="btn sm danger" type="button" id="hlLedOff" title="Para lang kung naiwang bukas ang ilaw ng coin slot. Hindi ginagalaw ang oras ng customer.">Patayin ang LED ng coin slot</button></div>
-          <table><thead><tr><th>Unit</th><th>Uri</th><th>Online</th><th>Bersyon</th><th>Session</th><th class="r">Natitira</th></tr></thead><tbody id="hlRows"></tbody></table>
+          <div class="ch"><h3>Units</h3><span class="sp"></span>
+            <button class="btn sm danger" type="button" id="hlLedOff" title="Only if the coin slot light stays on by mistake. Customer time is not changed.">Turn coin slot LED off</button></div>
+          <table><thead><tr><th>Unit</th><th>Type</th><th>Online</th><th>Version</th><th>Session</th><th class="r">Time left</th></tr></thead><tbody id="hlRows"></tbody></table>
         </div>
       </div>
     </section>
@@ -370,7 +370,7 @@
   <form method="dialog">
     <h2 id="confirmTitle"></h2>
     <p id="confirmText"></p>
-    <div class="confirm-row"><button class="btn ghost" value="no">Huwag</button><button class="btn danger fill" value="yes" id="confirmOk">Oo</button></div>
+    <div class="confirm-row"><button class="btn ghost" value="no">Cancel</button><button class="btn danger fill" value="yes" id="confirmOk">Yes</button></div>
   </form>
 </dialog>
 <script src="app.js"></script>

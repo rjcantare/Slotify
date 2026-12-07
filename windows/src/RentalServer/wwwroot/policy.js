@@ -34,12 +34,12 @@
     $("polMaxRow").classList.toggle("off", !p.abuseEnabled);
     $("polBanRow").classList.toggle("off", !p.abuseEnabled);
     var errs = [];
-    if (p.idleShutdownEnabled && p.idleShutdownMinutes < 1) errs.push("Lagyan ng minuto bago i-shut down.");
-    if (p.abuseEnabled && (p.maxEmptyClaims < 1 || p.banMinutes < 1)) errs.push("Lagyan ng bilang at minuto ang coin slot block.");
+    if (p.idleShutdownEnabled && p.idleShutdownMinutes < 1) errs.push("Set the minutes before shutting down.");
+    if (p.abuseEnabled && (p.maxEmptyClaims < 1 || p.banMinutes < 1)) errs.push("Set the count and minutes for the coin slot block.");
     $("polErr").hidden = errs.length === 0;
     $("polErr").textContent = errs.join(" ");
     $("polSave").disabled = !dirty() || errs.length > 0;
-    $("polSub").textContent = dirty() ? "May hindi pa naka-save na pagbabago" : "Kilos ng PC pag naubos ang oras, at proteksyon ng coin slot";
+    $("polSub").textContent = dirty() ? "You have unsaved changes" : "What PCs do when time runs out, and coin slot protection";
   }
 
   ["polAutoClose", "polIdle", "polIdleMin", "polAbuse", "polMax", "polBan"].forEach(function (id) {
@@ -61,7 +61,7 @@
         t.appendChild(el("span", null, res.message));
         setTimeout(function () { t.className = "toast"; }, 7000);
       })
-      .catch(function (e) { $("polErr").hidden = false; $("polErr").textContent = "Hindi na-save: " + e.message; })
+      .catch(function (e) { $("polErr").hidden = false; $("polErr").textContent = "Not saved: " + e.message; })
       .then(changed);
   });
   window.addEventListener("beforeunload", function (e) { if (dirty()) { e.preventDefault(); e.returnValue = ""; } });

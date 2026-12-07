@@ -26,7 +26,7 @@ internal static class ControlPage
             "add" => await actions.AddTimeManyAsync(Ids(body), body.Seconds, ct),
             "remove" => await actions.RemoveTimeManyAsync(Ids(body), body.Seconds, ct),
             "clear" => await actions.ClearTimeManyAsync(Ids(body), ct),
-            _ => new ActionResult(false, "Hindi kilalang action.")
+            _ => new ActionResult(false, "Unknown action.")
         }));
 
         // op = restart | reboot | shutdown
@@ -35,7 +35,7 @@ internal static class ControlPage
             "restart" => await actions.RestartClientAsync(Ids(body), ct),
             "reboot" => await actions.RebootPcAsync(Ids(body), ct),
             "shutdown" => await actions.ShutdownPcAsync(Ids(body), ct),
-            _ => new ActionResult(false, "Hindi kilalang command.")
+            _ => new ActionResult(false, "Unknown command.")
         }));
 
         app.MapPost("/api/units/shutdown-idle", async (CancellationToken ct) => J(await actions.ShutdownIdlePcsAsync(ct)));
@@ -47,8 +47,8 @@ internal static class ControlPage
         {
             await host.ConnectAsync();
             return J(host.Mqtt.IsConnected
-                ? new ActionResult(true, "Naka-connect na ulit sa broker.")
-                : new ActionResult(false, "Hindi pa rin maka-connect sa broker. Tingnan ang Check Setup."));
+                ? new ActionResult(true, "Reconnected to the broker.")
+                : new ActionResult(false, "Still can't connect to the broker. See Check Setup."));
         });
 
         app.MapGet("/api/health", async (CancellationToken ct) =>
@@ -88,11 +88,11 @@ internal static class ControlPage
                 var zip = await Diagnostics.ExportAsync(host, ct);
                 try { Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{zip}\"") { UseShellExecute = true }); }
                 catch { /* the path is in the message anyway */ }
-                return J(new ActionResult(true, $"Na-export: {zip}"));
+                return J(new ActionResult(true, $"Exported: {zip}"));
             }
             catch (Exception ex)
             {
-                return J(new ActionResult(false, $"Hindi na-export: {ex.Message}"));
+                return J(new ActionResult(false, $"Export failed: {ex.Message}"));
             }
         });
     }

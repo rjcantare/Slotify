@@ -59,8 +59,8 @@ internal static class TransactionsPage
         {
             var firstBad = await host.EventLog.VerifyChainAsync(ct);
             return Results.Json(firstBad is null
-                ? new ActionResult(true, "Buo ang chain. Walang binagong record.")
-                : new ActionResult(false, $"Sira ang chain sa id {firstBad}. May record na nabago o nabura."), json);
+                ? new ActionResult(true, "Chain intact. No record was changed.")
+                : new ActionResult(false, $"Chain broken at id {firstBad}. A record was changed or deleted."), json);
         });
     }
 

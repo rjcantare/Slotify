@@ -25,7 +25,7 @@
     body.appendChild(el("div", "d", r.area + " · " + r.detail));
     if (r.fix) {
       var fix = el("div", "fix");
-      fix.appendChild(el("b", null, "Paano ayusin: "));
+      fix.appendChild(el("b", null, "How to fix: "));
       fix.appendChild(document.createTextNode(r.fix));
       body.appendChild(fix);
     }
@@ -43,17 +43,17 @@
     $("setupScore").textContent = passCount + "/" + scored;
     $("setupRing").setAttribute("stroke-dasharray", (RING * passCount / scored).toFixed(1) + " " + RING.toFixed(1));
     $("setupHero").className = "hero-check " + (fails.length ? "is-bad" : warns.length ? "is-warn" : "is-ok");
-    $("setupTitle").textContent = fails.length ? "May dapat ayusin" : warns.length ? "Halos ayos na lahat" : "Ayos lahat!";
+    $("setupTitle").textContent = fails.length ? "Something needs fixing" : warns.length ? "Almost everything is OK" : "Everything is OK!";
     $("setupLead").textContent = fails.length
-      ? "Unahin ang mga pula sa itaas. Nandiyan kung paano ayusin."
-      : warns.length ? "Gagana ang shop. Silipin lang ang mga paalala."
-        : "Kung may PC pa ring hindi maka-connect, tingnan ang hint sa lock screen nito.";
+      ? "Start with the red items at the top. Each one says how to fix it."
+      : warns.length ? "The shop will work. Take a look at the reminders."
+        : "If a PC still can't connect, check the hint on its lock screen.";
 
     var chips = $("setupChips");
     chips.textContent = "";
     chips.appendChild(el("span", "tag t-green", passCount + " OK"));
-    if (fails.length) chips.appendChild(el("span", "tag t-red", fails.length + " ayusin"));
-    if (warns.length) chips.appendChild(el("span", "tag t-amber", warns.length + " paalala"));
+    if (fails.length) chips.appendChild(el("span", "tag t-red", fails.length + " to fix"));
+    if (warns.length) chips.appendChild(el("span", "tag t-amber", warns.length + " reminders"));
 
     var problems = fails.concat(warns);
     $("setupProblems").hidden = problems.length === 0;
@@ -73,14 +73,14 @@
     if (running) return;
     running = true;
     $("setupRun").disabled = true;
-    $("setupTitle").textContent = "Sinusuri…";
+    $("setupTitle").textContent = "Checking…";
     fetch("/api/setup").then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (d) {
         report = d.report;
         render(d.results);
-        $("setupSub").textContent = "Huling check: " + new Date().toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" });
+        $("setupSub").textContent = "Last check: " + new Date().toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" });
       })
-      .catch(function () { $("setupTitle").textContent = "Hindi natapos ang check. Subukan ulit."; })
+      .catch(function () { $("setupTitle").textContent = "The check didn't finish. Try again."; })
       .then(function () { running = false; $("setupRun").disabled = false; });
   }
 
@@ -89,9 +89,9 @@
     if (!report) return;
     var btn = this;
     navigator.clipboard.writeText(report).then(function () {
-      btn.textContent = "Nakopya na";
+      btn.textContent = "Copied";
       setTimeout(function () { btn.textContent = "Copy report"; }, 2500);
-    }, function () { btn.textContent = "Hindi makopya"; });
+    }, function () { btn.textContent = "Couldn't copy"; });
   });
 
   document.addEventListener("slotify:view", function (e) { if (e.detail === "setup") run(); });

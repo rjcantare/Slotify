@@ -64,7 +64,7 @@ internal static class TabletPage
                 var config = new TabletAppConfig(apps);
                 TabletAppConfigService.ValidateConfig(config);
                 var version = await host.TabletAppConfig.UpdateConfigAsync(config, ct);
-                return Results.Json(new ActionResult(true, $"Na-save ang tablet apps (version {version}). Ipinadala na sa mga tablet."), json);
+                return Results.Json(new ActionResult(true, $"Tablet apps saved (version {version}) and sent to the tablets."), json);
             }
             catch (ArgumentException ex)
             {
@@ -77,7 +77,7 @@ internal static class TabletPage
             try
             {
                 var version = await host.TabletAdminConfig.UpdatePasswordAsync(body.Password ?? string.Empty, ct);
-                return Results.Json(new ActionResult(true, $"Napalitan ang admin password ng tablet (version {version})."), json);
+                return Results.Json(new ActionResult(true, $"Tablet admin password changed (version {version})."), json);
             }
             catch (ArgumentException ex)
             {

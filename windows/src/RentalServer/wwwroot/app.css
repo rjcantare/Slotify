@@ -503,3 +503,13 @@ a.btn{text-decoration:none}
 /* Page: Health */
 .hl-n{font-size:20px}
 .hl-ok{color:var(--green)} .hl-bad{color:var(--red)} .hl-warn{color:var(--orange)}
+/* Layout fixes (2026-12-07): never wider than the window */
+.win{grid-template-columns:252px minmax(0,1fr)}
+.main,.view,.content{min-width:0}
+.top{flex-wrap:wrap;row-gap:8px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.kpis .kpi.hero{grid-column:span 2}
+.dash{grid-template-columns:minmax(0,1fr) 352px}
+@media (max-width:1200px){.dash{grid-template-columns:minmax(0,1fr)}.sheet{position:static}}
+@media (max-width:900px){.win{grid-template-columns:minmax(0,1fr)}.kpis .kpi.hero{grid-column:span 1}}
+.u-coin .time{font-size:15px;white-space:nowrap}

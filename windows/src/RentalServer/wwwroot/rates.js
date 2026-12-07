@@ -17,7 +17,7 @@
   function toMin(sec) { return Math.round(sec / 60 * 100) / 100; }
   function toSec(min) { return Math.round(parseFloat(min) * 60); }
   function dur(sec) {
-    if (!sec) return "kulang pa";
+    if (!sec) return "not enough";
     var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
     var out = h ? h + " hr" + (m ? " " + m + " min" : "") : m + " min";
     return s ? out + " " + s + "s" : out;
@@ -54,7 +54,7 @@
       tile.appendChild(el("span", "c", "₱" + p));
       var inp = el("input", "inp num");
       inp.type = "number"; inp.min = "0.1"; inp.step = "any"; inp.inputMode = "decimal"; inp.autocomplete = "off";
-      inp.setAttribute("aria-label", "Minuto para sa ₱" + p);
+      inp.setAttribute("aria-label", "Minutes for ₱" + p);
       inp.value = toMin(draft[dev].addTime[p]);
       inp.addEventListener("input", function () { draft[dev].addTime[p] = toSec(inp.value) || 0; changed(); });
       tile.appendChild(inp);
@@ -86,10 +86,10 @@
     var errs = [];
     ["pc", "tab", "phn"].forEach(function (d) {
       var name = d === "pc" ? "PC" : d === "tab" ? "Tablet" : "Phone", r = draft[d].rule;
-      if (!(r.starterMaxPesos > 0)) errs.push(name + ": lagyan ng minimum na hulog.");
-      if (!(r.normalizedFromPesos > r.starterMaxPesos)) errs.push(name + ": ang normal rate ay dapat mas mataas sa minimum na hulog.");
-      if (!(r.starterSeconds > 0) || !(r.perPesoSeconds > 0)) errs.push(name + ": lagyan ng oras na higit sa 0.");
-      DENOMS.forEach(function (p) { if (!(draft[d].addTime[p] > 0)) errs.push(name + ": lagyan ng oras ang ₱" + p + "."); });
+      if (!(r.starterMaxPesos > 0)) errs.push(name + ": set a minimum coin.");
+      if (!(r.normalizedFromPesos > r.starterMaxPesos)) errs.push(name + ": the normal rate must start above the minimum coin.");
+      if (!(r.starterSeconds > 0) || !(r.perPesoSeconds > 0)) errs.push(name + ": time must be more than 0.");
+      DENOMS.forEach(function (p) { if (!(draft[d].addTime[p] > 0)) errs.push(name + ": set a time for ₱" + p + "."); });
     });
     return errs;
   }
@@ -99,7 +99,7 @@
     $("ratesErr").hidden = errs.length === 0;
     $("ratesErr").textContent = errs.slice(0, 3).join(" ");
     $("ratesSave").disabled = !dirty() || errs.length > 0;
-    $("ratesSub").textContent = dirty() ? "May hindi pa naka-save na pagbabago" : "Ilang minuto ang bawat piso";
+    $("ratesSub").textContent = dirty() ? "You have unsaved changes" : "How much time each peso buys";
     paintTabs();
     paintPreview();
   }
@@ -118,7 +118,7 @@
   $("ratesSave").addEventListener("click", function () {
     var btn = this;
     btn.disabled = true;
-    btn.textContent = "Sine-save…";
+    btn.textContent = "Saving…";
     fetch("/api/rates", {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Slotify-Panel": "1" },
@@ -135,8 +135,8 @@
         t.appendChild(el("span", null, res.message));
         setTimeout(function () { t.className = "toast"; }, 6000);
       })
-      .catch(function (e) { $("ratesErr").hidden = false; $("ratesErr").textContent = "Hindi na-save: " + e.message; })
-      .then(function () { btn.textContent = "I-save ang rates"; changed(); });
+      .catch(function (e) { $("ratesErr").hidden = false; $("ratesErr").textContent = "Not saved: " + e.message; })
+      .then(function () { btn.textContent = "Save rates"; changed(); });
   });
 
   // Don't lose edits by closing the tab by accident.

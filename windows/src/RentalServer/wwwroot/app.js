@@ -8,8 +8,8 @@
   var SVG = "http://www.w3.org/2000/svg";
   var RING_R = 19, RING_C = 2 * Math.PI * RING_R;
   var STATE = {
-    use: ["Gamit", "t-green"], low: ["Paubos", "t-orange"], coin: ["Barya", "t-amber"],
-    free: ["Bakante", "t-slate"], off: ["Offline", "t-slate"]
+    use: ["In use", "t-green"], low: ["Low", "t-orange"], coin: ["Coin", "t-amber"],
+    free: ["Free", "t-slate"], off: ["Offline", "t-slate"]
   };
 
   var last = null;          // latest snapshot
@@ -35,7 +35,7 @@
   }
   var peso = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 0 });
   var timeFmt = new Intl.DateTimeFormat("en-PH", { hour: "numeric", minute: "2-digit" });
-  var dateFmt = new Intl.DateTimeFormat("fil-PH", { weekday: "long", month: "short", day: "numeric" });
+  var dateFmt = new Intl.DateTimeFormat("en-PH", { weekday: "long", month: "short", day: "numeric" });
 
   function hms(sec) {
     sec = Math.max(0, sec | 0);
@@ -45,14 +45,14 @@
   function ago(iso) {
     if (!iso) return "";
     var d = new Date(iso), mins = Math.round((Date.now() - d.getTime()) / 60000);
-    if (mins < 1) return "ngayon lang";
+    if (mins < 1) return "just now";
     if (mins < 60) return mins + " min ago";
     var sameDay = d.toDateString() === new Date().toDateString();
-    return (sameDay ? "" : "Kahapon ") + timeFmt.format(d);
+    return (sameDay ? "" : "Yesterday ") + timeFmt.format(d);
   }
   function greeting() {
     var h = new Date().getHours();
-    return h < 12 ? "Magandang umaga!" : h < 18 ? "Magandang hapon!" : "Magandang gabi!";
+    return h < 12 ? "Good morning!" : h < 18 ? "Good afternoon!" : "Good evening!";
   }
 
   // ---------- Rendering ----------
@@ -84,7 +84,7 @@
     b.setAttribute("aria-pressed", isSel ? "true" : "false");
     b.dataset.id = u.id;
     b.addEventListener("click", function (ev) {
-      // Ctrl/Shift-click (or "Pumili ng marami" on touch) picks several units,
+      // Ctrl/Shift-click (or "Select multiple" on touch) picks several units,
       // like Ctrl-click in the old window.
       if (ev.ctrlKey || ev.metaKey || ev.shiftKey || pickMode) togglePick(u.id);
       else {
@@ -105,20 +105,20 @@
     var body = el("div", "body"), txt = el("div");
     if (u.state === "coin") {
       body.appendChild(el("span", "coin", "₱"));
-      txt.appendChild(el("div", "time", "Naghuhulog…"));
-      txt.appendChild(el("div", "cap", "Bukas ang coin slot"));
+      txt.appendChild(el("div", "time", "Inserting…"));
+      txt.appendChild(el("div", "cap", "Coin slot open"));
     } else if (u.state === "free") {
       var lk = el("span", "lock"); lk.appendChild(icon("i-lock")); body.appendChild(lk);
-      txt.appendChild(el("div", "time", "Naka-lock"));
-      txt.appendChild(el("div", "cap", "Handa na"));
+      txt.appendChild(el("div", "time", "Locked"));
+      txt.appendChild(el("div", "cap", "Ready"));
     } else if (u.state === "off") {
       var of = el("span", "lock"); of.appendChild(icon("i-off")); body.appendChild(of);
       txt.appendChild(el("div", "time", ago(u.lastSeenAtUtc) || "—"));
-      txt.appendChild(el("div", "cap", "Huling nakita"));
+      txt.appendChild(el("div", "cap", "Last seen"));
     } else {
       body.appendChild(ring(u));
       txt.appendChild(el("div", "time num", hms(u.remainingSeconds)));
-      txt.appendChild(el("div", "cap", "natitira"));
+      txt.appendChild(el("div", "cap", "left"));
     }
     body.appendChild(txt);
     b.appendChild(body);
@@ -134,7 +134,7 @@
   var busy = false;
   var transferPick = null;
   var picked = [];             // several units picked (2+ means batch mode)
-  var pickMode = false;        // touch-friendly "Pumili ng marami"
+  var pickMode = false;        // touch-friendly "Select multiple"
   var pending = null;          // { title, text, ok, danger, run } for sheetMode "confirm"
 
   function togglePick(id) {
@@ -156,7 +156,7 @@
     box.appendChild(el("b", null, pending.title));
     box.appendChild(el("p", null, pending.text));
     var row = el("div", "confirm-row");
-    row.appendChild(btn("ghost", "Huwag", function () { sheetMode = "actions"; pending = null; sheetKey = ""; render(); }));
+    row.appendChild(btn("ghost", "Cancel", function () { sheetMode = "actions"; pending = null; sheetKey = ""; render(); }));
     var p = pending;
     row.appendChild(btn(p.danger ? "danger fill" : "pri", p.ok, function () {
       run(p.run(), function () { sheetMode = "actions"; pending = null; });
@@ -171,25 +171,25 @@
     var allPc = units.every(function (u) { return u.type === "pc"; });
     var names = units.map(function (u) { return u.name; }).join(", ");
     if (!allOnline) return;
-    bd.appendChild(el("div", "lbl", units.length > 1 ? "Remote" : (allPc ? "PC" : "Unit")));
+    bd.appendChild(el("div", "lbl", units.length > 1 ? "Remote control" : (allPc ? "PC" : "Unit")));
     var mini = el("div", "mini");
     mini.appendChild(btn("", "↻ Restart app", function () {
-      ask("I-restart ang Slotify app sa " + names + "?", "Saglit na mapuputol ang session habang kumokonekta ulit ang app.", "Oo, i-restart", false,
+      ask("Restart the Slotify app on " + names + "?", "The session pauses briefly while the app reconnects.", "Yes, restart", false,
         function () { return api("/api/units/command", { ids: ids, op: "restart" }); });
     }));
     mini.appendChild(btn("danger", "Reboot", function () {
-      ask("I-reboot ang " + names + "?", "Magre-restart ang Windows pagkalipas ng 5 segundo. Mapuputol ang may oras.", "Oo, i-reboot", true,
+      ask("Reboot " + names + "?", "Windows restarts in 5 seconds. Any running time is interrupted.", "Yes, reboot", true,
         function () { return api("/api/units/command", { ids: ids, op: "reboot" }); });
     }, !allPc));
     mini.appendChild(btn("danger", "Shut down", function () {
-      ask("I-shut down ang " + names + "?", "Mamamatay ang PC pagkalipas ng 5 segundo. Mapuputol ang may oras.", "Oo, i-shut down", true,
+      ask("Shut down " + names + "?", "The PC turns off in 5 seconds. Any running time is interrupted.", "Yes, shut down", true,
         function () { return api("/api/units/command", { ids: ids, op: "shutdown" }); });
     }, !allPc));
     bd.appendChild(mini);
     if (units.length === 1) {
       var u = units[0];
-      bd.appendChild(actBtn("t-violet", "Buksan bilang admin",
-        u.type === "tab" ? "Maintenance mode sa tablet" : "Bubuksan ang client sa server PC (maintenance)",
+      bd.appendChild(actBtn("t-violet", "Open as admin",
+        u.type === "tab" ? "Maintenance mode on the tablet" : "Opens the client on the server PC (maintenance)",
         function () { run(api("/api/units/" + encodeURIComponent(u.id) + "/open-admin")); }, false));
     }
   }
@@ -199,13 +199,13 @@
     var online = units.filter(function (u) { return u.state !== "off"; });
     var withTime = units.filter(function (u) { return u.state === "use" || u.state === "low"; });
     if (online.length) {
-      bd.appendChild(el("div", "lbl", "Dagdag oras sa lahat"));
+      bd.appendChild(el("div", "lbl", "Add time to all"));
       var addRow = el("div", "row");
       [["+15m", 900], ["+30m", 1800], ["+1h", 3600], ["+2h", 7200]].forEach(function (it) {
         addRow.appendChild(btn("add", it[0], function () { run(api("/api/units/batch", { ids: ids, op: "add", seconds: it[1] })); }));
       });
       bd.appendChild(addRow);
-      bd.appendChild(el("div", "lbl", "Bawas oras sa lahat"));
+      bd.appendChild(el("div", "lbl", "Remove time from all"));
       var subRow = el("div", "row row3");
       [["−30m", 1800], ["−1h", 3600], ["−2h", 7200]].forEach(function (it) {
         subRow.appendChild(btn("sub", it[0], function () { run(api("/api/units/batch", { ids: ids, op: "remove", seconds: it[1] })); }));
@@ -213,24 +213,24 @@
       bd.appendChild(subRow);
     }
     if (withTime.length) {
-      bd.appendChild(el("div", "lbl", "Oras"));
-      bd.appendChild(actBtn("t-red", "I-clear ang oras ng " + withTime.length + " unit", "Magla-lock silang lahat", function () {
-        ask("I-clear ang oras ng " + withTime.map(function (u) { return u.name; }).join(", ") + "?",
-          "Mawawala ang natitirang oras at magla-lock agad.", "Oo, i-clear", true,
+      bd.appendChild(el("div", "lbl", "Time"));
+      bd.appendChild(actBtn("t-red", "Clear time on " + withTime.length + " units", "They all lock", function () {
+        ask("Clear time on " + withTime.map(function (u) { return u.name; }).join(", ") + "?",
+          "Their remaining time is lost and they lock right away.", "Yes, clear", true,
           function () { return api("/api/units/batch", { ids: withTime.map(function (u) { return u.id; }), op: "clear" }); });
       }, false));
     }
     controlButtons(bd, ids, units);
     if (!online.length) {
       bd.appendChild(el("div", "lbl", "Offline"));
-      bd.appendChild(actBtn("t-slate", "Alisin sa listahan", "Naiiwan ang history nila", function () {
-        ask("Alisin ang " + units.length + " offline na unit sa listahan?", "Naiiwan ang session at coin history. Babalik sila pag nag-online ulit.", "Oo, alisin", true,
+      bd.appendChild(actBtn("t-slate", "Remove from list", "Their history is kept", function () {
+        ask("Remove " + units.length + " offline units from the list?", "Session and coin history are kept. They come back when they go online again.", "Yes, remove", true,
           function () { return api("/api/units/remove-offline", { ids: ids }); });
       }, false));
     } else if (online.length < units.length) {
-      bd.appendChild(el("p", "hint-box", "May offline sa napili. Hindi kasama ang mga offline sa remote control."));
+      bd.appendChild(el("p", "hint-box", "Some selected units are offline. Remote control skips them."));
     }
-    bd.appendChild(btn("ghost wide-btn", "Tapos na, isa-isa na lang", function () { picked = []; pickMode = false; render(); }));
+    bd.appendChild(btn("ghost wide-btn", "Done, back to one unit", function () { picked = []; pickMode = false; render(); }));
   }
 
   function api(path, body) {
@@ -257,7 +257,7 @@
   function run(promise, after) {
     busy = true; sheetKey = ""; render();
     promise.then(function (res) { toast(res.ok, res.message); if (after) after(res); })
-      .catch(function (e) { toast(false, "Hindi naabot ang server (" + e.message + ")."); })
+      .catch(function (e) { toast(false, "Couldn't reach the server (" + e.message + ")."); })
       .then(function () { busy = false; sheetKey = ""; render(); });
   }
 
@@ -287,7 +287,7 @@
     h2.appendChild(el("span", "tag " + st[1], st[0]));
     info.appendChild(h2);
     var running = u.state === "use" || u.state === "low";
-    var big = el("div", "big num", running ? hms(u.remainingSeconds) : st[0]);
+    var big = el("div", "big num", running ? hms(u.remainingSeconds) : u.state === "coin" ? "Inserting coins" : st[0]);
     big.id = "sheetBig";
     info.appendChild(big);
     info.appendChild(el("div", "meta",
@@ -300,39 +300,39 @@
   function buildActions(bd, u) {
     var id = u.id;
     if (u.state === "off") {
-      bd.appendChild(el("p", "hint-box", "Offline ang unit na ito. Buksan muna ang PC o tablet para magamit ang mga button."));
-      bd.appendChild(actBtn("t-slate", "Alisin sa listahan", "Naiiwan ang session at coin history", function () {
-        ask("Alisin ang " + u.name + " sa listahan?", "Naiiwan ang session at coin history. Babalik ito pag nag-online ulit.", "Oo, alisin", true,
+      bd.appendChild(el("p", "hint-box", "This unit is offline. Turn the PC or tablet on to use these buttons."));
+      bd.appendChild(actBtn("t-slate", "Remove from list", "Session and coin history are kept", function () {
+        ask("Remove " + u.name + " from the list?", "Session and coin history are kept. It comes back when it goes online again.", "Yes, remove", true,
           function () { return api("/api/units/remove-offline", { ids: [id] }); });
       }, false));
       return;
     }
-    bd.appendChild(el("div", "lbl", "Dagdag oras"));
+    bd.appendChild(el("div", "lbl", "Add time"));
     bd.appendChild(actionRow(id, "add", [["+15m", 900], ["+30m", 1800], ["+1h", 3600, "pri"], ["+2h", 7200]], "add"));
-    bd.appendChild(el("div", "lbl", "Bawas oras"));
+    bd.appendChild(el("div", "lbl", "Remove time"));
     bd.appendChild(actionRow(id, "sub", [["−30m", 1800], ["−1h", 3600], ["−2h", 7200]], "remove"));
 
     var custom = el("div", "custom");
     var amount = el("input", "inp num");
     amount.type = "number"; amount.min = "1"; amount.value = "45"; amount.inputMode = "numeric";
-    amount.setAttribute("aria-label", "Ilang oras o minuto"); amount.autocomplete = "off";
+    amount.setAttribute("aria-label", "Amount of time"); amount.autocomplete = "off";
     var unit = el("select", "inp");
-    unit.setAttribute("aria-label", "Unit ng oras");
+    unit.setAttribute("aria-label", "Time unit");
     [["min", "min"], ["hr", "hr"]].forEach(function (o) { var op = el("option", null, o[1]); op.value = o[0]; unit.appendChild(op); });
     function secs() { var n = parseFloat(amount.value); return isFinite(n) ? Math.ceil(n * (unit.value === "hr" ? 3600 : 60)) : 0; }
     custom.appendChild(amount); custom.appendChild(unit);
-    custom.appendChild(btn("add", "Idagdag", function () { run(api("/api/units/" + encodeURIComponent(id) + "/add", { seconds: secs() })); }));
-    custom.appendChild(btn("sub", "Bawasan", function () { run(api("/api/units/" + encodeURIComponent(id) + "/remove", { seconds: secs() })); }));
+    custom.appendChild(btn("add", "Add", function () { run(api("/api/units/" + encodeURIComponent(id) + "/add", { seconds: secs() })); }));
+    custom.appendChild(btn("sub", "Remove", function () { run(api("/api/units/" + encodeURIComponent(id) + "/remove", { seconds: secs() })); }));
     bd.appendChild(custom);
 
-    bd.appendChild(el("div", "lbl", "Oras"));
+    bd.appendChild(el("div", "lbl", "Time"));
     var isPc = u.type === "pc";
     var canMove = isPc && (u.state === "use" || u.state === "low");
-    bd.appendChild(actBtn("t-amber", "Ilipat ang oras",
-      !isPc ? "PC lang ang puwede" : canMove ? "Pumili ng PC na tatanggap" : "Walang oras na maililipat",
+    bd.appendChild(actBtn("t-amber", "Transfer time",
+      !isPc ? "PCs only" : canMove ? "Pick the PC that gets it" : "No time to transfer",
       function () { sheetMode = "transfer"; transferPick = null; sheetKey = ""; render(); }, !canMove));
     var hasTime = u.state === "use" || u.state === "low";
-    bd.appendChild(actBtn("t-red", "I-clear ang oras", "Magla-lock ang unit",
+    bd.appendChild(actBtn("t-red", "Clear time", "The unit locks",
       function () { sheetMode = "clear"; sheetKey = ""; render(); }, !hasTime));
     controlButtons(bd, [id], [u]);
   }
@@ -353,11 +353,11 @@
 
   function buildClear(bd, u) {
     var box = el("div", "confirm");
-    box.appendChild(el("b", null, "I-clear ang oras ng " + u.name + "?"));
-    box.appendChild(el("p", null, "Mawawala ang " + hms(u.remainingSeconds) + " na natitira at magla-lock agad ang unit."));
+    box.appendChild(el("b", null, "Clear time on " + u.name + "?"));
+    box.appendChild(el("p", null, hms(u.remainingSeconds) + " left will be lost and the unit locks right away."));
     var row = el("div", "confirm-row");
-    row.appendChild(btn("ghost", "Huwag", function () { sheetMode = "actions"; sheetKey = ""; render(); }));
-    row.appendChild(btn("danger fill", "Oo, i-clear", function () {
+    row.appendChild(btn("ghost", "Cancel", function () { sheetMode = "actions"; sheetKey = ""; render(); }));
+    row.appendChild(btn("danger fill", "Yes, clear", function () {
       run(api("/api/units/" + encodeURIComponent(u.id) + "/clear"), function () { sheetMode = "actions"; });
     }));
     box.appendChild(row);
@@ -368,17 +368,17 @@
     var flow = el("div", "xflow");
     var a = el("div", "end"); a.appendChild(el("b", null, u.name)); a.appendChild(el("span", "num", hms(u.remainingSeconds)));
     var arrow = el("div", "arrow", "⇄"); arrow.setAttribute("aria-hidden", "true");
-    var b = el("div", "end"); b.appendChild(el("b", "pick", transferPick || "?")); b.appendChild(el("span", null, "naka-lock"));
+    var b = el("div", "end"); b.appendChild(el("b", "pick", transferPick || "?")); b.appendChild(el("span", null, "locked"));
     flow.appendChild(a); flow.appendChild(arrow); flow.appendChild(b);
     bd.appendChild(flow);
 
     var list = el("div", "opts");
-    list.appendChild(el("div", "muted", "Kinukuha ang listahan…"));
+    list.appendChild(el("div", "muted", "Loading…"));
     bd.appendChild(list);
 
     var row = el("div", "confirm-row");
     row.appendChild(btn("ghost", "Cancel", function () { sheetMode = "actions"; sheetKey = ""; render(); }));
-    var go = btn("pri", transferPick ? "Ilipat sa " + transferPick : "Pumili muna ng PC", function () {
+    var go = btn("pri", transferPick ? "Transfer to " + transferPick : "Pick a PC first", function () {
       run(api("/api/units/" + encodeURIComponent(u.id) + "/transfer", { target: transferPick }), function (res) {
         if (res.ok) { sheetMode = "actions"; selected = transferPick; }
       });
@@ -391,11 +391,11 @@
       if (!ch.canStart) list.appendChild(el("p", "hint-box", ch.reason));
       var ok = ch.options.filter(function (o) { return o.allowed; });
       var no = ch.options.filter(function (o) { return !o.allowed; });
-      if (ok.length) list.appendChild(el("div", "lbl", "Puwedeng tumanggap"));
+      if (ok.length) list.appendChild(el("div", "lbl", "Can receive"));
       ok.forEach(function (o) { list.appendChild(option(o, true)); });
-      if (no.length) list.appendChild(el("div", "lbl", "Hindi puwede"));
+      if (no.length) list.appendChild(el("div", "lbl", "Can't receive"));
       no.forEach(function (o) { list.appendChild(option(o, false)); });
-    }).catch(function () { list.textContent = "Hindi makuha ang listahan."; });
+    }).catch(function () { list.textContent = "Couldn't load the list."; });
 
     function option(o, allowed) {
       var b = el("button", "opt" + (allowed ? "" : " no") + (o.id === transferPick ? " on" : ""));
@@ -404,7 +404,7 @@
       b.setAttribute("aria-pressed", o.id === transferPick ? "true" : "false");
       var dev = el("span", "dev"); dev.appendChild(icon("i-pc")); b.appendChild(dev);
       b.appendChild(el("b", null, o.name));
-      b.appendChild(el("span", "r", allowed ? "Bakante" : o.reason));
+      b.appendChild(el("span", "r", allowed ? "Free" : o.reason));
       if (allowed) b.addEventListener("click", function () { transferPick = o.id; sheetKey = ""; render(); });
       return b;
     }
@@ -412,7 +412,7 @@
 
   function renderSheet(units) {
     var sheet = $("sheet");
-    // Batch mode: 2+ units picked with Ctrl/Shift-click or "Pumili ng marami".
+    // Batch mode: 2+ units picked with Ctrl/Shift-click or "Select multiple".
     picked = picked.filter(function (id) { return units.some(function (x) { return x.id === id; }); });
     if (picked.length > 1) {
       var many = units.filter(function (x) { return picked.indexOf(x.id) >= 0; });
@@ -422,7 +422,7 @@
       sheet.textContent = "";
       var mh = el("div", "head head-multi");
       var mi = el("div");
-      mi.appendChild(el("h2", null, many.length + " unit ang napili"));
+      mi.appendChild(el("h2", null, many.length + " units selected"));
       mi.appendChild(el("div", "meta", many.map(function (x) { return x.name; }).join(", ")));
       mh.appendChild(mi);
       sheet.appendChild(mh);
@@ -444,7 +444,7 @@
     sheet.textContent = "";
     if (!u) {
       sheetMode = "actions";
-      sheet.appendChild(el("div", "none", "Pumili ng unit para makita ang detalye at mga action."));
+      sheet.appendChild(el("div", "none", "Pick a unit to see its details and actions."));
       return;
     }
     sheet.appendChild(sheetHead(u));
@@ -462,31 +462,31 @@
 
     // Header + sidebar status
     $("greeting").textContent = greeting();
-    $("subline").textContent = dateFmt.format(new Date()) + ", " + k.inUse + " sa " + k.total + " na unit ang ginagamit";
+    $("subline").textContent = dateFmt.format(new Date()) + ", " + k.inUse + " of " + k.total + " units in use";
     $("version").textContent = "Server v" + s.server.version;
-    $("serverState").textContent = s.server.brokerConnected ? "Online ang server" : "Offline ang broker";
+    $("serverState").textContent = s.server.brokerConnected ? "Server online" : "Broker offline";
     $("liveDot").className = s.server.brokerConnected ? "live" : "dot-off";
     $("serverMeta").textContent = (s.server.lanIp || "") + (s.server.backup ? "  ·  Backup: " + s.server.backup : "");
     $("coinText").textContent = s.server.coinBox === "online" ? "Coin box online"
-      : s.server.coinBox === "offline" ? "Coin box offline" : "Walang coin box";
+      : s.server.coinBox === "offline" ? "Coin box offline" : "No coin box";
     $("reconnectBtn").hidden = s.server.brokerConnected;
     $("idleBtn").disabled = !s.idlePcs || busy;
-    $("idleBtn").textContent = "⏻ Patayin ang idle PCs" + (s.idlePcs ? " (" + s.idlePcs + ")" : "");
+    $("idleBtn").textContent = "⏻ Shut down idle PCs" + (s.idlePcs ? " (" + s.idlePcs + ")" : "");
     showNewActivity(s.activity);
 
     // KPIs
     $("kSales").textContent = peso.format(k.salesTodayPesos);
-    $("kSalesSub").textContent = k.lastCoinStation ? "Huling hulog: " + k.lastCoinStation + ", " + ago(k.lastCoinAtUtc) : "Wala pang hulog ngayong araw";
+    $("kSalesSub").textContent = k.lastCoinStation ? "Last coin: " + k.lastCoinStation + ", " + ago(k.lastCoinAtUtc) : "No coins yet today";
     $("kUse").textContent = String(k.inUse);
     $("kUse").appendChild(el("small", null, " / " + k.total));
     $("mUse").style.width = (k.total ? k.inUse / k.total * 100 : 0) + "%";
     $("mFree").style.width = (k.total ? k.free / k.total * 100 : 0) + "%";
-    $("kUseSub").textContent = k.free + " bakante, " + k.offline + " offline";
+    $("kUseSub").textContent = k.free + " free, " + k.offline + " offline";
     $("kDrops").textContent = String(k.coinDropsToday);
-    $("kDropsSub").textContent = "mula sa coin box";
+    $("kDropsSub").textContent = "from the coin box";
     $("kLow").textContent = String(k.lowTime);
     var low = units.filter(function (u) { return u.state === "low"; }).map(function (u) { return u.name; });
-    $("kLowSub").textContent = low.length ? low.slice(0, 3).join(", ") : "wala pang 5 min";
+    $("kLowSub").textContent = low.length ? low.slice(0, 3).join(", ") : "under 5 min left";
 
     // Filters
     $("cAll").textContent = String(k.total);
@@ -508,11 +508,11 @@
     grid.textContent = "";
     if (units.length === 0) {
       var e = el("div", "empty");
-      e.appendChild(el("b", null, "Wala pang unit na nakakonekta"));
-      e.appendChild(document.createTextNode("Buksan ang Slotify client sa mga PC at tablet. Lalabas sila dito pag naka-connect na."));
+      e.appendChild(el("b", null, "No units connected yet"));
+      e.appendChild(document.createTextNode("Open the Slotify client on your PCs and tablets. They show up here once connected."));
       grid.appendChild(e);
     } else if (shown.length === 0) {
-      grid.appendChild(el("div", "empty", "Walang unit na tugma sa filter."));
+      grid.appendChild(el("div", "empty", "No units match this filter."));
     } else {
       shown.forEach(function (u) { grid.appendChild(unitCard(u)); });
       if (focusedId) { var f = grid.querySelector("[data-id=\"" + CSS.escape(focusedId) + "\"]"); if (f) f.focus(); }
@@ -555,15 +555,15 @@
     pickMode = !pickMode;
     if (!pickMode && picked.length < 2) picked = [];
     this.setAttribute("aria-pressed", pickMode ? "true" : "false");
-    this.textContent = pickMode ? "Pumipili… (pindutin ang mga unit)" : "Pumili ng marami";
+    this.textContent = pickMode ? "Selecting… (tap units)" : "Select multiple";
     sheetKey = ""; render();
   });
 
   $("idleBtn").addEventListener("click", function () {
     var n = last ? last.idlePcs : 0;
-    confirmModal("I-shut down ang " + n + " naka-lock na PC?",
-      "Lahat ng online na PC na walang oras ay mamamatay pagkalipas ng 5 segundo. Hindi kasama ang tablets, phones at may oras.",
-      "Oo, i-shut down").then(function (yes) {
+    confirmModal("Shut down " + n + " locked PCs?",
+      "Every online PC with no time turns off in 5 seconds. Tablets, phones and PCs with time are skipped.",
+      "Yes, shut down").then(function (yes) {
       if (yes) run(api("/api/units/shutdown-idle"));
     });
   });

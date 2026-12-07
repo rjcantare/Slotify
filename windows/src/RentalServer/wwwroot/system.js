@@ -36,24 +36,24 @@
     $("updateDot").hidden = !available;
     $("updInstall").hidden = !available;
     if (available) {
-      badge.className = "tag tag-gold"; badge.textContent = "May bagong update";
+      badge.className = "tag tag-gold"; badge.textContent = "Update available";
       ver.textContent = "v" + u.available;
-      sub.textContent = "Naka-install: v" + u.current + ", " + u.sizeMb + " MB";
+      sub.textContent = "Installed: v" + u.current + ", " + u.sizeMb + " MB";
     } else if (u.state === "UpToDate") {
-      badge.className = "tag t-green"; badge.textContent = "Pinakabago na";
-      ver.textContent = "v" + u.current; sub.textContent = "Walang bagong update";
+      badge.className = "tag t-green"; badge.textContent = "Up to date";
+      ver.textContent = "v" + u.current; sub.textContent = "No new update";
     } else {
-      badge.className = "tag t-slate"; badge.textContent = "Walang update info";
-      ver.textContent = "v" + u.current; sub.textContent = "Hindi pa naipapadala ang update list sa broker";
+      badge.className = "tag t-slate"; badge.textContent = "No update info";
+      ver.textContent = "v" + u.current; sub.textContent = "The update list hasn't reached the broker yet";
     }
 
     var warn = $("updWarn");
     warn.textContent = "";
     warn.hidden = !(available && u.active.length);
     if (available && u.active.length) {
-      warn.appendChild(el("b", null, u.active.length + " unit ang may oras ngayon. "));
+      warn.appendChild(el("b", null, u.active.length + " units have time right now. "));
       warn.appendChild(document.createTextNode(
-        "Tuloy ang countdown sa mga PC, pero hihinto saglit ang barya at mga button habang nagre-restart ang server (" +
+        "PCs keep counting down, but coins and buttons pause briefly while the server restarts (" +
         u.active.slice(0, 4).map(function (s) { return s.stationId + " " + hm(s.remainingSeconds); }).join(", ") + ")."));
     }
     paintInstall();
@@ -61,7 +61,7 @@
 
   function paintInstall() {
     var b = $("updInstall");
-    b.textContent = confirmStep ? "Oo, i-update na ngayon" : "I-update ngayon";
+    b.textContent = confirmStep ? "Yes, update now" : "Update now";
     b.className = confirmStep ? "btn danger fill" : "btn pri";
   }
 
@@ -69,7 +69,7 @@
     $("updCheck").disabled = true;
     fetch("/api/update").then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(renderUpdate)
-      .catch(function () { $("updBadge").textContent = "Hindi makatingin ng update"; })
+      .catch(function () { $("updBadge").textContent = "Couldn't check for updates"; })
       .then(function () { $("updCheck").disabled = false; });
   }
 
@@ -78,20 +78,20 @@
     if (!confirmStep) { confirmStep = true; paintInstall(); return; }
     var b = this;
     b.disabled = true;
-    $("updNote").textContent = "Dina-download at bine-verify… Kung may Windows prompt sa server PC, pindutin ang Yes.";
+    $("updNote").textContent = "Downloading and verifying… If Windows asks on the server PC, click Yes.";
     post("/api/update").then(function (res) {
       toast(res.ok, res.message);
-      if (res.ok) $("updNote").textContent = "Nagre-restart ang server. Babalik ang page pag online na ulit.";
+      if (res.ok) $("updNote").textContent = "The server is restarting. This page comes back when it's online again.";
       else { confirmStep = false; paintInstall(); b.disabled = false; }
-    }).catch(function (e) { toast(false, "Hindi natapos: " + e.message); b.disabled = false; });
+    }).catch(function (e) { toast(false, "Didn't finish: " + e.message); b.disabled = false; });
   });
 
   // ---------- Backup ----------
 
   function renderBackups(d) {
-    $("bkLast").textContent = d.running ? "Tumatakbo…" : (d.items[0] ? d.items[0].createdLocal : (d.last || "Wala pa"));
+    $("bkLast").textContent = d.running ? "Running…" : (d.items[0] ? d.items[0].createdLocal : (d.last || "None yet"));
     var badge = $("bkBadge");
-    badge.textContent = d.running ? "Tumatakbo" : d.items.length ? "OK" : "Wala pa";
+    badge.textContent = d.running ? "Running" : d.items.length ? "OK" : "None yet";
     badge.className = "tag " + (d.items.length || d.running ? "t-green" : "t-amber");
     $("bkRun").disabled = d.running;
     var body = $("bkRows");
@@ -103,7 +103,7 @@
       body.appendChild(tr);
     });
     if (!d.items.length) {
-      var tr = el("tr"), td = el("td", "muted", "Wala pang backup."); td.colSpan = 2; tr.appendChild(td); body.appendChild(tr);
+      var tr = el("tr"), td = el("td", "muted", "No backups yet."); td.colSpan = 2; tr.appendChild(td); body.appendChild(tr);
     }
   }
   function loadBackups() {
@@ -111,9 +111,9 @@
   }
   $("bkRun").addEventListener("click", function () {
     this.disabled = true;
-    $("bkLast").textContent = "Tumatakbo…";
+    $("bkLast").textContent = "Running…";
     post("/api/backups").then(function (res) { toast(res.ok, res.message); })
-      .catch(function (e) { toast(false, "Hindi natapos: " + e.message); })
+      .catch(function (e) { toast(false, "Didn't finish: " + e.message); })
       .then(loadBackups);
   });
   $("bkOpen").addEventListener("click", function () {

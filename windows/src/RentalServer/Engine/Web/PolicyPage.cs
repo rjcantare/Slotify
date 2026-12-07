@@ -44,9 +44,9 @@ internal static class PolicyPage
 
             var (pcVersion, saved, abuseVersion) = await host.UpdatePoliciesAsync(pc, abuse, ct);
             return Results.Json(new ActionResult(true,
-                $"Na-save (PC v{pcVersion}, coin slot v{abuseVersion}). " +
+                $"Saved (PC v{pcVersion}, coin slot v{abuseVersion}). " +
                 $"Auto shut down: {(saved.IdleShutdownEnabled ? saved.IdleShutdownMinutes + " min" : "off")}. " +
-                $"Abuse block: {(abuse.Enabled ? $"{abuse.MaxEmptyClaims} bakanteng bukas / {abuse.BanMinutes} min ban" : "off")}."), json);
+                $"Abuse block: {(abuse.Enabled ? $"{abuse.MaxEmptyClaims} empty openings / {abuse.BanMinutes} min ban" : "off")}."), json);
         });
     }
 }

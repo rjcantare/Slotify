@@ -26,7 +26,7 @@ internal static class RatesPage
             var sheet = await host.Rates.GetCurrentRateSheetAsync(ct);
             if (sheet is null)
             {
-                return Results.Json(new ActionResult(false, "Wala pang rates. I-restart ang server para maisulat ang default."), json);
+                return Results.Json(new ActionResult(false, "No rates yet. Restart the server so the defaults are written."), json);
             }
 
             return Results.Json(Devices.ToDictionary(d => d, d => new DeviceRatesDto(
@@ -44,7 +44,7 @@ internal static class RatesPage
             {
                 var sheet = ToSheet(body);
                 var version = await host.Rates.UpdateRateSheetAsync(sheet, ct);
-                return Results.Json(new ActionResult(true, $"Na-save ang rates (version {version}). Ipinadala na sa lahat ng PC at tablet."), json);
+                return Results.Json(new ActionResult(true, $"Rates saved (version {version}) and sent to every PC and tablet."), json);
             }
             catch (ArgumentException ex)
             {
@@ -63,23 +63,23 @@ internal static class RatesPage
             var label = device == "pc" ? "PC" : device == "tab" ? "Tablet" : "Phone";
             if (!body.TryGetValue(device, out var d) || d.AddTime is null || d.Rule is null)
             {
-                throw new ArgumentException($"{label}: kulang ang rates.");
+                throw new ArgumentException($"{label}: rates are incomplete.");
             }
 
             addTime[device] = Denominations.ToDictionary(
                 p => p,
-                p => Seconds(d.AddTime.TryGetValue(p.ToString(), out var s) ? s : 0, $"{label} dagdag oras ₱{p}"));
+                p => Seconds(d.AddTime.TryGetValue(p.ToString(), out var s) ? s : 0, $"{label} add time ₱{p}"));
 
             var r = d.Rule;
-            if (r.StarterMaxPesos <= 0) throw new ArgumentException($"{label}: ang starter na piso ay dapat higit sa 0.");
+            if (r.StarterMaxPesos <= 0) throw new ArgumentException($"{label}: the minimum coin must be more than 0.");
             if (r.NormalizedFromPesos <= r.StarterMaxPesos)
-                throw new ArgumentException($"{label}: ang normal rate ay dapat magsimula sa mas mataas na piso kaysa sa starter.");
+                throw new ArgumentException($"{label}: the normal rate must start above the minimum coin.");
 
             rules[device] = new InsertCoinRateRule(
                 r.StarterMaxPesos,
                 Seconds(r.StarterSeconds, $"{label} starter time"),
                 r.NormalizedFromPesos,
-                Seconds(r.PerPesoSeconds, $"{label} oras kada ₱1"));
+                Seconds(r.PerPesoSeconds, $"{label} time per ₱1"));
         }
 
         return new RateSheet(addTime, rules);
@@ -87,8 +87,8 @@ internal static class RatesPage
 
     private static int Seconds(int value, string label)
     {
-        if (value <= 0) throw new ArgumentException($"{label}: dapat higit sa 0.");
-        if (value > MaxSeconds) throw new ArgumentException($"{label}: hanggang 24 oras lang.");
+        if (value <= 0) throw new ArgumentException($"{label}: must be more than 0.");
+        if (value > MaxSeconds) throw new ArgumentException($"{label}: up to 24 hours only.");
         return value;
     }
 }
