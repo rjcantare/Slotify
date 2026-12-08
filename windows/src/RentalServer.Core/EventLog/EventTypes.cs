@@ -54,4 +54,12 @@ public static class EventTypes
     public const string AdminRestartClient = "admin_restart_client";
     public const string AdminRebootPc = "admin_reboot_pc";
     public const string AdminShutdownPc = "admin_shutdown_pc";
+
+    /// <summary>
+    /// An action done from a paired phone on the web panel. Written next to
+    /// the usual admin_* row (which stays the one that counts), so a report
+    /// can show "from phone: device". Payload: device id and name, the
+    /// endpoint, ok and message. Never rename: Bantay matches this value.
+    /// </summary>
+    public const string PhoneAction = "phone_action";
 }

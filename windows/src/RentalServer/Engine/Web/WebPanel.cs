@@ -1,3 +1,5 @@
+using System.Globalization;
+using RentalServer.Core.EventLog;
 using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
@@ -332,9 +334,40 @@ public sealed class WebPanel : IAsyncDisposable
             result is IValueHttpResult { Value: ActionResult action })
         {
             _host.Activity.Add(action.Ok, $"Phone \"{caller.DeviceName}\": {action.Message}");
+            await LogPhoneActionAsync(caller, ctx, action);
         }
 
         return result;
+    }
+
+    // Saved to event_log too, next to the admin_* row the action itself
+    // writes. A logging failure must never fail the phone's request.
+    private async Task LogPhoneActionAsync(PhoneCaller caller, HttpContext ctx, ActionResult action)
+    {
+        try
+        {
+            var stationId = ctx.Request.RouteValues.TryGetValue("id", out var id) ? id as string : null;
+            var payload = JsonSerializer.Serialize(new
+            {
+                deviceId = caller.DeviceId,
+                deviceName = caller.DeviceName,
+                endpoint = ctx.Request.Path.Value,
+                ok = action.Ok,
+                message = action.Message
+            });
+            await _host.EventLog.AppendAsync(new EventLogAppendRequest(
+                Ts: DateTimeOffset.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture),
+                EventType: EventTypes.PhoneAction,
+                StationId: stationId,
+                AcceptorId: null,
+                AmountPesos: null,
+                SecondsCredited: null,
+                Payload: payload));
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[web] phone_action not logged: {ex.Message}");
+        }
     }
 
     private async Task StopAppAsync()
