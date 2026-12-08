@@ -50,7 +50,10 @@ internal static class ServerEnvironment
             ConfigFilePaths = new[]
             {
                 Path.Combine(baseDirectory, "appsettings.json"),
-                Path.Combine(baseDirectory, "appsettings.Local.json")
+                Path.Combine(baseDirectory, "appsettings.Local.json"),
+                // Closing time setting (owner-set, small). Phone pairings are
+                // left out on purpose: phones re-pair after a restore.
+                Path.Combine(databaseDirectory, "closing-hours.json")
             },
             AssetDirectoryPaths = new[]
             {
