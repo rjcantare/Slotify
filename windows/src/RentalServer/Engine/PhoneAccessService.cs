@@ -154,15 +154,16 @@ public sealed class PhoneAccessService
         lock (_gate)
         {
             if (!_state.Enabled || _state.PinHash is null) return (PhoneLoginResult.NotSetUp, null, null, null);
+            // No code on screen = nothing to pair with. Answer before looking
+            // at the PIN and don't count it, so a customer PC on the LAN can
+            // neither test PINs nor lock the owner out through this page.
+            if (Pairing.Current(now) is null) return (PhoneLoginResult.WrongCode, null, null, null);
             if (Lockout.LockedUntil(now) is { } until) return (PhoneLoginResult.LockedOut, null, null, until);
 
-            if (!PinHasher.Verify(pin, _state.PinHash))
-            {
-                Lockout.RecordFailure(now);
-                return (PhoneLoginResult.WrongPin, null, null, Lockout.LockedUntil(now));
-            }
-
-            if (!Pairing.TryConsume(code, now))
+            // Same answer for a wrong PIN and a wrong code: a guess must not
+            // reveal which of the two was right.
+            var ok = PinHasher.Verify(pin, _state.PinHash) && Pairing.TryConsume(code, now);
+            if (!ok)
             {
                 Lockout.RecordFailure(now);
                 return (PhoneLoginResult.WrongCode, null, null, Lockout.LockedUntil(now));

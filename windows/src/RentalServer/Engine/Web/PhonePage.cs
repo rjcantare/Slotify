@@ -137,7 +137,7 @@ internal static class PhonePage
     {
         PhoneLoginResult.WrongPin => lockedUntil is null ? "Wrong PIN." : LockedText(lockedUntil),
         PhoneLoginResult.WrongCode => lockedUntil is null
-            ? "That pairing code is wrong or expired. Make a new one on the server PC."
+            ? "Wrong code or PIN, or the code expired. Check both, or make a new code on the server PC."
             : LockedText(lockedUntil),
         PhoneLoginResult.LockedOut => LockedText(lockedUntil),
         PhoneLoginResult.UnknownPhone => "This phone isn't paired (or was removed). Pair it again.",

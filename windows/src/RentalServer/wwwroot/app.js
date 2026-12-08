@@ -249,6 +249,8 @@
       headers: { "Content-Type": "application/json", "X-Slotify-Panel": "1" },
       body: JSON.stringify(body || {})
     }).then(function (r) {
+      if (r.status === 403) return { ok: false, message: "Not allowed from this phone." };
+      if (r.status === 401) { if (window.SlotifyRecheck) window.SlotifyRecheck(); return { ok: false, message: "Signed out. Sign in again." }; }
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
     });

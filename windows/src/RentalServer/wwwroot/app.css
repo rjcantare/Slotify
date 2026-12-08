@@ -564,3 +564,4 @@ a.btn{text-decoration:none}
   .kpi{padding:12px 14px}
   .kpi .ic{display:none}
 }
+@media (max-width:900px){.toast{bottom:calc(78px + env(safe-area-inset-bottom))}}
