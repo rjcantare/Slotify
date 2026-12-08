@@ -3,6 +3,7 @@ using System.IO;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using RentalServer.Core.PhoneAccess;
 
 namespace RentalServer.Engine.Web;
 
@@ -21,24 +22,35 @@ internal static class ControlPage
         IResult J(ActionResult r) => Results.Json(r, json);
 
         // Several units at once: op = add | remove | clear.
-        app.MapPost("/api/units/batch", async (IdsBody body, CancellationToken ct) => J(body.Op switch
+        app.MapPost("/api/units/batch", async (HttpContext http, IdsBody body, CancellationToken ct) =>
         {
-            "add" => await actions.AddTimeManyAsync(Ids(body), body.Seconds, ct),
-            "remove" => await actions.RemoveTimeManyAsync(Ids(body), body.Seconds, ct),
-            "clear" => await actions.ClearTimeManyAsync(Ids(body), ct),
-            _ => new ActionResult(false, "Unknown action.")
-        }));
+            // Phones: add/remove need time rights, clear needs clear rights.
+            if (!PhoneGate.Allows(http, PhoneAuthorizer.ForBatchOp(body.Op))) return Results.StatusCode(StatusCodes.Status403Forbidden);
+            return J(body.Op switch
+            {
+                "add" => await actions.AddTimeManyAsync(Ids(body), body.Seconds, ct),
+                "remove" => await actions.RemoveTimeManyAsync(Ids(body), body.Seconds, ct),
+                "clear" => await actions.ClearTimeManyAsync(Ids(body), ct),
+                _ => new ActionResult(false, "Unknown action.")
+            });
+        }).WithMetadata(new PhoneAllowed(PhoneNeed.View));
 
         // op = restart | reboot | shutdown
-        app.MapPost("/api/units/command", async (IdsBody body, CancellationToken ct) => J(body.Op switch
+        app.MapPost("/api/units/command", async (HttpContext http, IdsBody body, CancellationToken ct) =>
         {
-            "restart" => await actions.RestartClientAsync(Ids(body), ct),
-            "reboot" => await actions.RebootPcAsync(Ids(body), ct),
-            "shutdown" => await actions.ShutdownPcAsync(Ids(body), ct),
-            _ => new ActionResult(false, "Unknown command.")
-        }));
+            // Phones: restart vs reboot/shut down are separate permissions.
+            if (!PhoneGate.Allows(http, PhoneAuthorizer.ForCommandOp(body.Op))) return Results.StatusCode(StatusCodes.Status403Forbidden);
+            return J(body.Op switch
+            {
+                "restart" => await actions.RestartClientAsync(Ids(body), ct),
+                "reboot" => await actions.RebootPcAsync(Ids(body), ct),
+                "shutdown" => await actions.ShutdownPcAsync(Ids(body), ct),
+                _ => new ActionResult(false, "Unknown command.")
+            });
+        }).WithMetadata(new PhoneAllowed(PhoneNeed.View));
 
-        app.MapPost("/api/units/shutdown-idle", async (CancellationToken ct) => J(await actions.ShutdownIdlePcsAsync(ct)));
+        app.MapPost("/api/units/shutdown-idle", async (CancellationToken ct) => J(await actions.ShutdownIdlePcsAsync(ct)))
+            .WithMetadata(new PhoneAllowed(PhoneNeed.PowerPc));
         app.MapPost("/api/units/remove-offline", async (IdsBody body, CancellationToken ct) => J(await actions.RemoveOfflineAsync(Ids(body), ct)));
         app.MapPost("/api/units/{id}/open-admin", async (string id, CancellationToken ct) => J(await actions.OpenAsAdminAsync(id, ct)));
         app.MapPost("/api/acceptor/led-off", async (CancellationToken ct) => J(await actions.AcceptorLedOffAsync(ct)));

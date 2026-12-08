@@ -171,7 +171,10 @@ public sealed class ServerHost : IAsyncDisposable
         // claim, so auto idle shutdown no longer depends on the UI grid.
         StationRegistry.StationsChanged += (_, stations) => _stationsSnapshot = stations;
         AcceptorRegistry.AcceptorsChanged += (_, acceptors) => _acceptorsSnapshot = acceptors;
+        PhoneAccess = new PhoneAccessService(DatabasePath);
+        PhoneAccess.Load();
         _webPanel = new WebPanel(this);
+        PhoneAccess.EnabledChanged += (_, _) => _ = _webPanel.RestartAsync();
         Claims.ClaimGranted += (_, claim) => _activeClaim = claim;
         Claims.ClaimResolved += (_, claim) =>
         {
@@ -185,6 +188,7 @@ public sealed class ServerHost : IAsyncDisposable
     // ---------- Building blocks (read by the UI) ----------
 
     public string DatabasePath { get; }
+    public PhoneAccessService PhoneAccess { get; }
     public ServerBackupOptions BackupOptions { get; }
     public ServerMqttConfig MqttConfig { get; }
 
@@ -386,7 +390,7 @@ public sealed class ServerHost : IAsyncDisposable
             Debug.WriteLine($"[online-update] poller failed to start: {ex.Message}");
         }
 
-        // Web panel (UI makeover): loopback only for now. A busy port is
+        // Web panel: loopback for the owner, plus the LAN for paired phones when phone access is on. A busy port is
         // logged and skipped; the rest of the server keeps running.
         await _webPanel.StartAsync();
 
@@ -523,7 +527,8 @@ public sealed class ServerHost : IAsyncDisposable
             Stations: stations,
             Acceptors: acceptors,
             DefaultAdminPassword: defaultPassword,
-            ClosingTimeOn: ClosingTime.Config.Enabled)));
+            ClosingTimeOn: ClosingTime.Config.Enabled,
+            PhoneAccessOn: PhoneAccess.State.Enabled)));
     }
 
     // ---------- Inbound MQTT handlers ----------

@@ -171,22 +171,23 @@
     var allPc = units.every(function (u) { return u.type === "pc"; });
     var names = units.map(function (u) { return u.name; }).join(", ");
     if (!allOnline) return;
+    if (!can("restartApp") && !can("powerPc") && !can("owner")) return;
     bd.appendChild(el("div", "lbl", units.length > 1 ? "Remote control" : (allPc ? "PC" : "Unit")));
     var mini = el("div", "mini");
-    mini.appendChild(btn("", "↻ Restart app", function () {
+    if (can("restartApp")) mini.appendChild(btn("", "↻ Restart app", function () {
       ask("Restart the Slotify app on " + names + "?", "The session pauses briefly while the app reconnects.", "Yes, restart", false,
         function () { return api("/api/units/command", { ids: ids, op: "restart" }); });
     }));
-    mini.appendChild(btn("danger", "Reboot", function () {
+    if (can("powerPc")) mini.appendChild(btn("danger", "Reboot", function () {
       ask("Reboot " + names + "?", "Windows restarts in 5 seconds. Any running time is interrupted.", "Yes, reboot", true,
         function () { return api("/api/units/command", { ids: ids, op: "reboot" }); });
     }, !allPc));
-    mini.appendChild(btn("danger", "Shut down", function () {
+    if (can("powerPc")) mini.appendChild(btn("danger", "Shut down", function () {
       ask("Shut down " + names + "?", "The PC turns off in 5 seconds. Any running time is interrupted.", "Yes, shut down", true,
         function () { return api("/api/units/command", { ids: ids, op: "shutdown" }); });
     }, !allPc));
-    bd.appendChild(mini);
-    if (units.length === 1) {
+    if (mini.childNodes.length) bd.appendChild(mini);
+    if (units.length === 1 && can("owner")) {
       var u = units[0];
       bd.appendChild(actBtn("t-violet", "Open as admin",
         u.type === "tab" ? "Maintenance mode on the tablet" : "Opens the client on the server PC (maintenance)",
@@ -198,7 +199,7 @@
     var ids = units.map(function (u) { return u.id; });
     var online = units.filter(function (u) { return u.state !== "off"; });
     var withTime = units.filter(function (u) { return u.state === "use" || u.state === "low"; });
-    if (online.length) {
+    if (online.length && can("addRemoveTime")) {
       bd.appendChild(el("div", "lbl", "Add time to all"));
       var addRow = el("div", "row");
       [["+15m", 900], ["+30m", 1800], ["+1h", 3600], ["+2h", 7200]].forEach(function (it) {
@@ -212,7 +213,7 @@
       });
       bd.appendChild(subRow);
     }
-    if (withTime.length) {
+    if (withTime.length && can("transferClearTime")) {
       bd.appendChild(el("div", "lbl", "Time"));
       bd.appendChild(actBtn("t-red", "Clear time on " + withTime.length + " units", "They all lock", function () {
         ask("Clear time on " + withTime.map(function (u) { return u.name; }).join(", ") + "?",
@@ -221,7 +222,7 @@
       }, false));
     }
     controlButtons(bd, ids, units);
-    if (!online.length) {
+    if (!online.length && can("owner")) {
       bd.appendChild(el("div", "lbl", "Offline"));
       bd.appendChild(actBtn("t-slate", "Remove from list", "Their history is kept", function () {
         ask("Remove " + units.length + " offline units from the list?", "Session and coin history are kept. They come back when they go online again.", "Yes, remove", true,
@@ -231,6 +232,15 @@
       bd.appendChild(el("p", "hint-box", "Some selected units are offline. Remote control skips them."));
     }
     bd.appendChild(btn("ghost wide-btn", "Done, back to one unit", function () { picked = []; pickMode = false; render(); }));
+  }
+
+  // Phones (see auth.js) only get the buttons their permissions allow;
+  // the server checks again on every request.
+  function can(need) {
+    var me = window.SlotifyMe;
+    if (!me || !me.phone) return true;
+    if (need === "owner") return false;
+    return !!(me.permissions && me.permissions[need]);
   }
 
   function api(path, body) {
@@ -301,12 +311,13 @@
     var id = u.id;
     if (u.state === "off") {
       bd.appendChild(el("p", "hint-box", "This unit is offline. Turn the PC or tablet on to use these buttons."));
-      bd.appendChild(actBtn("t-slate", "Remove from list", "Session and coin history are kept", function () {
+      if (can("owner")) bd.appendChild(actBtn("t-slate", "Remove from list", "Session and coin history are kept", function () {
         ask("Remove " + u.name + " from the list?", "Session and coin history are kept. It comes back when it goes online again.", "Yes, remove", true,
           function () { return api("/api/units/remove-offline", { ids: [id] }); });
       }, false));
       return;
     }
+    if (can("addRemoveTime")) {
     bd.appendChild(el("div", "lbl", "Add time"));
     bd.appendChild(actionRow(id, "add", [["+15m", 900], ["+30m", 1800], ["+1h", 3600, "pri"], ["+2h", 7200]], "add"));
     bd.appendChild(el("div", "lbl", "Remove time"));
@@ -324,7 +335,9 @@
     custom.appendChild(btn("add", "Add", function () { run(api("/api/units/" + encodeURIComponent(id) + "/add", { seconds: secs() })); }));
     custom.appendChild(btn("sub", "Remove", function () { run(api("/api/units/" + encodeURIComponent(id) + "/remove", { seconds: secs() })); }));
     bd.appendChild(custom);
+    }
 
+    if (can("transferClearTime")) {
     bd.appendChild(el("div", "lbl", "Time"));
     var isPc = u.type === "pc";
     var canMove = isPc && (u.state === "use" || u.state === "low");
@@ -334,6 +347,7 @@
     var hasTime = u.state === "use" || u.state === "low";
     bd.appendChild(actBtn("t-red", "Clear time", "The unit locks",
       function () { sheetMode = "clear"; sheetKey = ""; render(); }, !hasTime));
+    }
     controlButtons(bd, [id], [u]);
   }
 
@@ -466,14 +480,18 @@
     $("version").textContent = "Server v" + s.server.version;
     $("serverState").textContent = s.server.brokerConnected ? "Server online" : "Broker offline";
     $("liveDot").className = s.server.brokerConnected ? "live" : "dot-off";
-    $("serverMeta").textContent = (s.server.lanIp || "") + (s.server.backup ? "  ·  Backup: " + s.server.backup : "");
+    var me = window.SlotifyMe;
+    $("serverMeta").textContent = me && me.phone && me.device
+      ? "Signed in as " + me.device
+      : (s.server.lanIp || "") + (s.server.backup ? "  ·  Backup: " + s.server.backup : "");
     $("coinText").textContent = s.server.coinBox === "online" ? "Coin box online"
       : s.server.coinBox === "offline" ? "Coin box offline" : "No coin box";
     var cp = $("closingPill");
     cp.hidden = !s.server.closesAt;
     cp.textContent = s.server.closedNow ? "Closed: coins off" : "Closes " + (s.server.closesAt || "");
     cp.className = "pill" + (s.server.closedNow ? " pill-warn" : "");
-    $("reconnectBtn").hidden = s.server.brokerConnected;
+    $("reconnectBtn").hidden = s.server.brokerConnected || !can("owner");
+    $("idleBtn").hidden = !can("powerPc");
     $("idleBtn").disabled = !s.idlePcs || busy;
     $("idleBtn").textContent = "⏻ Shut down idle PCs" + (s.idlePcs ? " (" + s.idlePcs + ")" : "");
     showNewActivity(s.activity);
@@ -616,7 +634,12 @@
       try { last = JSON.parse(ev.data); } catch (e) { return; }
       render();
     };
-    es.onerror = function () { $("banner").classList.add("on"); };
+    es.onerror = function () {
+      $("banner").classList.add("on");
+      // A phone whose session ended goes back to the sign-in page.
+      if (window.SlotifyRecheck) window.SlotifyRecheck();
+    };
   }
-  connect();
+  // auth.js first learns who is signed in (owner or a phone, and its rights).
+  (window.SlotifyReady || Promise.resolve()).then(connect);
 })();

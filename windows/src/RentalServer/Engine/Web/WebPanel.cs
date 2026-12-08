@@ -4,16 +4,24 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
+using RentalServer.Core.PhoneAccess;
 
 namespace RentalServer.Engine.Web;
 
 /// <summary>
-/// The web panel (UI makeover, option C), served by Kestrel inside the server
-/// exe. Phase 2 step 2: loopback only (http://127.0.0.1:8090), read-only.
-/// Phone/LAN access comes later, behind pairing + PIN and a firewall rule
-/// added by the installer; until then nothing here listens on the LAN.
+/// The web panel (UI makeover, option C), served by Kestrel inside the server exe.
+///
+/// Two kinds of caller, told apart by the LISTENER a request arrived on (never
+/// by headers, which the client controls):
+/// - Owner: the loopback listener 127.0.0.1:8090 (someone at the server PC).
+///   Full access, as before.
+/// - Phone: the LAN listener &lt;LAN IP&gt;:8090, bound only while phone access is
+///   on AND the installer's firewall rule exists. Denied by default: only
+///   endpoints tagged <see cref="PhoneAllowed"/> answer, only to a paired,
+///   signed-in phone, and only within the owner's phone permissions.
 /// </summary>
 public sealed class WebPanel : IAsyncDisposable
 {
@@ -22,19 +30,16 @@ public sealed class WebPanel : IAsyncDisposable
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    // Only these Host headers are served. Blocks DNS rebinding: a web page on
-    // another site can point its own hostname at 127.0.0.1, but the browser
-    // then still sends that other hostname here.
-    private static readonly HashSet<string> AllowedHosts = new(StringComparer.OrdinalIgnoreCase)
-    {
-        $"127.0.0.1:{Port}",
-        $"localhost:{Port}"
-    };
-
     private readonly ServerHost _host;
     private readonly PanelSnapshotBuilder _snapshots;
     private readonly StationActions _actions;
+    private readonly SemaphoreSlim _restartGate = new(1, 1);
     private WebApplication? _app;
+
+    // Only these Host headers are served. Blocks DNS rebinding: a web page on
+    // another site can point its own hostname at our IP, but the browser then
+    // still sends that other hostname here.
+    private volatile HashSet<string> _allowedHosts = LoopbackHosts();
 
     public WebPanel(ServerHost host)
     {
@@ -45,17 +50,28 @@ public sealed class WebPanel : IAsyncDisposable
 
     public bool IsRunning => _app is not null;
 
+    /// <summary>The LAN address phones use (http://x.x.x.x:8090/), or null while phones are off.</summary>
+    public string? PhoneUrl { get; private set; }
+
+    /// <summary>Why phones can't connect yet, for the Phone access page; null when they can.</summary>
+    public string? PhoneBlockedReason { get; private set; }
+
     /// <summary>Starts the panel. Never throws: a busy port must not stop the server.</summary>
     public async Task StartAsync()
     {
         try
         {
+            var lan = ResolvePhoneListener();
             var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
             {
                 ContentRootPath = AppContext.BaseDirectory
             });
             builder.Logging.ClearProviders();
-            builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, Port));
+            builder.WebHost.ConfigureKestrel(options =>
+            {
+                options.Listen(IPAddress.Loopback, Port);
+                if (lan is not null) options.Listen(lan, Port);
+            });
 
             var app = builder.Build();
             app.Use(GuardAsync);
@@ -64,34 +80,41 @@ public sealed class WebPanel : IAsyncDisposable
             app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
             app.UseStaticFiles(new StaticFileOptions { FileProvider = files });
 
+            app.UseRouting();
+            app.Use(PhoneAuthAsync);
+
+            // Everything below shares one group so phone actions get audited.
+            var api = app.MapGroup(string.Empty);
+            api.AddEndpointFilter(AuditPhoneActionAsync);
+
             // Written by hand: a lambda taking only HttpContext binds as a
             // RequestDelegate, which would silently drop a returned IResult.
-            app.MapGet("/api/snapshot", async (HttpContext ctx) =>
+            api.MapGet("/api/snapshot", async (HttpContext ctx) =>
             {
                 var snapshot = await _snapshots.BuildAsync(ctx.RequestAborted);
                 ctx.Response.ContentType = "application/json; charset=utf-8";
                 ctx.Response.Headers.CacheControl = "no-store";
                 await ctx.Response.WriteAsync(JsonSerializer.Serialize(snapshot, Json), ctx.RequestAborted);
-            });
-            app.MapGet("/api/stream", StreamAsync);
+            }).WithMetadata(new PhoneAllowed(PhoneNeed.View));
+            api.MapGet("/api/stream", StreamAsync).WithMetadata(new PhoneAllowed(PhoneNeed.View));
 
             // Kita & barya page: one local day, ?date=yyyy-MM-dd (default today).
-            app.MapGet("/api/coins", async (string? date, CancellationToken ct) =>
+            api.MapGet("/api/coins", async (string? date, CancellationToken ct) =>
             {
                 var day = DateOnly.TryParseExact(date, "yyyy-MM-dd", out var d) ? d : DateOnly.FromDateTime(DateTime.Today);
                 return Results.Json(await CoinsPage.BuildAsync(_host, day, ct), Json);
-            });
+            }).WithMetadata(new PhoneAllowed(PhoneNeed.View));
 
-            // Backup & updates page.
-            SystemPage.Map(app, _host, Json);
-            RatesPage.Map(app, _host, Json);
-            PolicyPage.Map(app, _host, Json);
-            TransactionsPage.Map(app, _host, Json);
-            TabletPage.Map(app, _host, Json);
-            ControlPage.Map(app, _host, _actions, Json);
+            SystemPage.Map(api, _host, Json);
+            RatesPage.Map(api, _host, Json);
+            PolicyPage.Map(api, _host, Json);
+            TransactionsPage.Map(api, _host, Json);
+            TabletPage.Map(api, _host, Json);
+            ControlPage.Map(api, _host, _actions, Json);
+            PhonePage.Map(api, _host, this, Json);
 
             // Check Setup page: the same SetupChecker rules as the window.
-            app.MapGet("/api/setup", async () =>
+            api.MapGet("/api/setup", async () =>
             {
                 var snapshot = await _host.GatherSetupSnapshotAsync();
                 var results = RentalServer.Core.SetupCheck.SetupChecker.Evaluate(snapshot);
@@ -109,27 +132,91 @@ public sealed class WebPanel : IAsyncDisposable
                 }, Json);
             });
 
-            // Station time actions (step 3). The guard above requires the
-            // panel's own origin + X-Slotify-Panel header on every POST.
-            app.MapPost("/api/units/{id}/add", async (string id, TimeBody body, CancellationToken ct) =>
-                Results.Json(await _actions.AddTimeAsync(id, body.Seconds, ct), Json));
-            app.MapPost("/api/units/{id}/remove", async (string id, TimeBody body, CancellationToken ct) =>
-                Results.Json(await _actions.RemoveTimeAsync(id, body.Seconds, ct), Json));
-            app.MapPost("/api/units/{id}/clear", async (string id, CancellationToken ct) =>
-                Results.Json(await _actions.ClearTimeAsync(id, ct), Json));
-            app.MapGet("/api/units/{id}/transfer", (string id) =>
-                Results.Json(_actions.GetTransferChoices(id), Json));
-            app.MapPost("/api/units/{id}/transfer", async (string id, TransferBody body, CancellationToken ct) =>
-                Results.Json(await _actions.TransferAsync(id, body.Target ?? string.Empty, ct), Json));
+            // Station time actions. The guard requires the panel's own origin +
+            // X-Slotify-Panel header on every POST.
+            api.MapPost("/api/units/{id}/add", async (string id, TimeBody body, CancellationToken ct) =>
+                Results.Json(await _actions.AddTimeAsync(id, body.Seconds, ct), Json))
+                .WithMetadata(new PhoneAllowed(PhoneNeed.AddRemoveTime));
+            api.MapPost("/api/units/{id}/remove", async (string id, TimeBody body, CancellationToken ct) =>
+                Results.Json(await _actions.RemoveTimeAsync(id, body.Seconds, ct), Json))
+                .WithMetadata(new PhoneAllowed(PhoneNeed.AddRemoveTime));
+            api.MapPost("/api/units/{id}/clear", async (string id, CancellationToken ct) =>
+                Results.Json(await _actions.ClearTimeAsync(id, ct), Json))
+                .WithMetadata(new PhoneAllowed(PhoneNeed.TransferClearTime));
+            api.MapGet("/api/units/{id}/transfer", (string id) =>
+                Results.Json(_actions.GetTransferChoices(id), Json))
+                .WithMetadata(new PhoneAllowed(PhoneNeed.TransferClearTime));
+            api.MapPost("/api/units/{id}/transfer", async (string id, TransferBody body, CancellationToken ct) =>
+                Results.Json(await _actions.TransferAsync(id, body.Target ?? string.Empty, ct), Json))
+                .WithMetadata(new PhoneAllowed(PhoneNeed.TransferClearTime));
 
             await app.StartAsync(_host.ShutdownToken);
             _app = app;
-            Debug.WriteLine($"[web] panel listening on {LocalUrl}");
+            _allowedHosts = LoopbackHosts(lan);
+            PhoneUrl = lan is null ? null : $"http://{lan}:{Port}/";
+            Debug.WriteLine($"[web] panel listening on {LocalUrl}" + (lan is null ? string.Empty : $" and {PhoneUrl}"));
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"[web] panel failed to start: {ex.Message}");
         }
+    }
+
+    /// <summary>Re-binds the listeners (phone access turned on/off).</summary>
+    public async Task RestartAsync()
+    {
+        await _restartGate.WaitAsync();
+        try
+        {
+            await StopAppAsync();
+            await StartAsync();
+        }
+        finally
+        {
+            _restartGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// The address the phone listener may bind, or null. Needs: phone access
+    /// on; a real LAN IP; the installer's firewall rule (binding without it can
+    /// pop the Windows firewall prompt, and "Cancel" there leaves a block rule).
+    /// </summary>
+    private IPAddress? ResolvePhoneListener()
+    {
+        PhoneBlockedReason = null;
+        if (!_host.PhoneAccess.State.Enabled)
+        {
+            PhoneBlockedReason = "Phone access is off.";
+            return null;
+        }
+
+        if (PhoneAccessService.TestPhoneAddress is { } test)
+        {
+            return test;   // dev/test: second loopback address, no firewall involved
+        }
+
+        if (!IPAddress.TryParse(_host.AdvertisedIp, out var ip) || IPAddress.IsLoopback(ip) ||
+            ip.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
+        {
+            PhoneBlockedReason = "This PC has no LAN address for phones to use.";
+            return null;
+        }
+
+        if (!SetupProbe.WebPanelRuleAllowsInbound())
+        {
+            PhoneBlockedReason = "The firewall rule for phones (port 8090) is missing. Install the latest Slotify Server installer.";
+            return null;
+        }
+
+        return ip;
+    }
+
+    private static HashSet<string> LoopbackHosts(IPAddress? lan = null)
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { $"127.0.0.1:{Port}", $"localhost:{Port}" };
+        if (lan is not null) set.Add($"{lan}:{Port}");
+        return set;
     }
 
     /// <summary>Server-sent events: one snapshot per second until the tab closes.</summary>
@@ -142,6 +229,8 @@ public sealed class WebPanel : IAsyncDisposable
         {
             while (!stop.IsCancellationRequested)
             {
+                // A phone signed out (or phone access turned off) mid-stream: stop.
+                if (PhoneGate.IsPhone(ctx) && PhoneGate.Reauthenticate(ctx, _host) is null) break;
                 var snapshot = await _snapshots.BuildAsync(stop.Token);
                 await ctx.Response.WriteAsync($"data: {JsonSerializer.Serialize(snapshot, Json)}\n\n", stop.Token);
                 await ctx.Response.Body.FlushAsync(stop.Token);
@@ -153,21 +242,22 @@ public sealed class WebPanel : IAsyncDisposable
         }
     }
 
-    private static async Task GuardAsync(HttpContext ctx, Func<Task> next)
+    private async Task GuardAsync(HttpContext ctx, Func<Task> next)
     {
-        if (!AllowedHosts.Contains(ctx.Request.Host.Value ?? string.Empty))
+        var hosts = _allowedHosts;
+        if (!hosts.Contains(ctx.Request.Host.Value ?? string.Empty))
         {
             ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
             return;
         }
 
-        // Writes (none yet) must come from the panel itself: same-origin plus a
-        // custom header, which a plain cross-site form post cannot send.
+        // Writes must come from the panel itself: same-origin plus a custom
+        // header, which a plain cross-site form post cannot send.
         if (!HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method))
         {
             var origin = ctx.Request.Headers.Origin.ToString();
             var sameOrigin = origin.Length == 0 ||
-                             AllowedHosts.Contains(origin.Replace("http://", string.Empty, StringComparison.OrdinalIgnoreCase));
+                             hosts.Contains(origin.Replace("http://", string.Empty, StringComparison.OrdinalIgnoreCase));
             if (!sameOrigin || ctx.Request.Headers["X-Slotify-Panel"] != "1")
             {
                 ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
@@ -184,28 +274,125 @@ public sealed class WebPanel : IAsyncDisposable
         await next();
     }
 
-    public async ValueTask DisposeAsync()
+    /// <summary>
+    /// Phone requests: deny by default. Runs after routing, so it sees the
+    /// matched endpoint's tags. Owner (loopback listener) requests pass.
+    /// </summary>
+    private async Task PhoneAuthAsync(HttpContext ctx, Func<Task> next)
     {
-        if (_app is null)
+        if (!PhoneGate.IsPhone(ctx))
         {
+            await next();
             return;
         }
+
+        var endpoint = ctx.GetEndpoint();
+        if (endpoint is null)
+        {
+            await next();   // unmatched: 404 from the pipeline
+            return;
+        }
+
+        if (endpoint.Metadata.GetMetadata<PhoneAnonymous>() is not null)
+        {
+            await next();
+            return;
+        }
+
+        var allowed = endpoint.Metadata.GetMetadata<PhoneAllowed>();
+        if (allowed is null)
+        {
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;   // local-only endpoint
+            return;
+        }
+
+        var caller = PhoneGate.Reauthenticate(ctx, _host);
+        if (caller is null)
+        {
+            ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+
+        if (!PhoneAuthorizer.Allows(caller.Permissions, allowed.Need))
+        {
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+
+        await next();
+    }
+
+    /// <summary>Phone actions go in the activity list with the phone's name.</summary>
+    private async ValueTask<object?> AuditPhoneActionAsync(EndpointFilterInvocationContext ic, EndpointFilterDelegate next)
+    {
+        var result = await next(ic);
+        var ctx = ic.HttpContext;
+        if (PhoneGate.IsPhone(ctx) && HttpMethods.IsPost(ctx.Request.Method) &&
+            PhoneGate.Caller(ctx) is { } caller &&
+            result is IValueHttpResult { Value: ActionResult action })
+        {
+            _host.Activity.Add(action.Ok, $"Phone \"{caller.DeviceName}\": {action.Message}");
+        }
+
+        return result;
+    }
+
+    private async Task StopAppAsync()
+    {
+        var app = _app;
+        _app = null;
+        _allowedHosts = LoopbackHosts();
+        PhoneUrl = null;
+        if (app is null) return;
 
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
-            await _app.StopAsync(timeout.Token);
+            await app.StopAsync(timeout.Token);
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"[web] panel stop failed: {ex.Message}");
         }
 
-        await _app.DisposeAsync();
-        _app = null;
+        await app.DisposeAsync();
     }
+
+    public async ValueTask DisposeAsync() => await StopAppAsync();
 }
 
 public sealed record TimeBody(int Seconds);
 
 public sealed record TransferBody(string? Target);
+
+/// <summary>Endpoint tag: a signed-in phone may call this when it has <see cref="Need"/>.</summary>
+public sealed record PhoneAllowed(PhoneNeed Need);
+
+/// <summary>Endpoint tag: phones may call this without signing in (pairing / PIN screens).</summary>
+public sealed record PhoneAnonymous;
+
+/// <summary>Who is calling, decided per request from the listener and the cookies.</summary>
+public static class PhoneGate
+{
+    public const string DeviceCookie = "slotify_phone";
+    public const string SessionCookie = "slotify_session";
+    private const string CallerKey = "slotify.phone";
+
+    /// <summary>True unless the request came in on the loopback (owner) listener.</summary>
+    public static bool IsPhone(HttpContext ctx) =>
+        ctx.Connection.LocalIpAddress is not { } local || !local.Equals(IPAddress.Loopback);
+
+    public static PhoneCaller? Caller(HttpContext ctx) => ctx.Items[CallerKey] as PhoneCaller;
+
+    public static PhoneCaller? Reauthenticate(HttpContext ctx, ServerHost host)
+    {
+        var caller = host.PhoneAccess.Authenticate(
+            ctx.Request.Cookies[DeviceCookie], ctx.Request.Cookies[SessionCookie], DateTimeOffset.UtcNow);
+        ctx.Items[CallerKey] = caller;
+        return caller;
+    }
+
+    /// <summary>For endpoints whose need depends on the body (batch / command ops).</summary>
+    public static bool Allows(HttpContext ctx, PhoneNeed? need) =>
+        !IsPhone(ctx) || (need is { } n && Caller(ctx) is { } c && PhoneAuthorizer.Allows(c.Permissions, n));
+}

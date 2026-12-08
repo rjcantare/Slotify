@@ -265,4 +265,22 @@ public sealed class SetupCheckerTests
         var results = SetupChecker.Evaluate(Healthy() with { ClockOffsetSeconds = offset });
         Assert.Equal(expected, Find(results, "Server clock").Status);
     }
+
+    [Fact]
+    public void Phone_access_off_adds_no_row()
+    {
+        var results = SetupChecker.Evaluate(Healthy());
+        Assert.DoesNotContain(results, r => r.Area == "Phone access");
+    }
+
+    [Theory]
+    [InlineData(true, CheckStatus.Pass)]
+    [InlineData(false, CheckStatus.Warn)]
+    [InlineData(null, CheckStatus.Warn)]
+    public void Phone_access_on_needs_the_web_panel_firewall_rule(bool? ruleOk, CheckStatus expected)
+    {
+        var s = Healthy();
+        var results = SetupChecker.Evaluate(s with { PhoneAccessOn = true, Firewall = s.Firewall with { WebPanelRuleOk = ruleOk } });
+        Assert.Equal(expected, Find(results, "Firewall rule for phones (TCP 8090)").Status);
+    }
 }

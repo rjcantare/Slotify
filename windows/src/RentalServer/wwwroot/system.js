@@ -124,5 +124,5 @@
     if (e.detail === "system") { confirmStep = false; checkUpdate(); loadBackups(); }
   });
   // Light the sidebar dot early if an update is waiting.
-  setTimeout(checkUpdate, 3000);
+  if (!document.documentElement.classList.contains("is-phone")) setTimeout(checkUpdate, 3000);
 })();

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slotify: sign in</title>
+<link rel="stylesheet" href="app.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<svg width="0" height="0" class="defs" aria-hidden="true"><defs>
+    <symbol id="logo" viewBox="0 0 100 100">
+      <g stroke-width="6" stroke-linecap="round"><path d="M22 22 L40 40" stroke="#E0A528"/><path d="M78 78 L60 60" stroke="#E0A528"/><path d="M78 22 L60 40" stroke="currentColor"/><path d="M22 78 L40 60" stroke="currentColor"/></g>
+      <rect x="10" y="10" width="17" height="17" rx="4" fill="#E0A528"/><rect x="73" y="73" width="17" height="17" rx="4" fill="#E0A528"/>
+      <rect x="73" y="10" width="17" height="17" rx="4" fill="currentColor"/><rect x="10" y="73" width="17" height="17" rx="4" fill="currentColor"/>
+      <rect x="33" y="38" width="34" height="30" rx="8" fill="#1A1826" stroke="currentColor" stroke-width="2.5"/>
+      <circle cx="50" cy="38" r="10" fill="#E0A528" stroke="#1A1826" stroke-width="2"/><circle cx="50" cy="38" r="6" fill="none" stroke="#1A1826" stroke-width="1.6"/>
+      <rect x="36" y="44" width="28" height="4" rx="2" fill="#fff"/>
+    </symbol>
+</defs></svg>
+<main class="login">
+  <div class="card">
+    <div class="brand-row"><svg aria-hidden="true"><use href="#logo"/></svg><b translate="no">Slotify</b></div>
+
+    <form id="pinForm" novalidate hidden>
+      <p class="muted">Type the owner PIN to open the panel.</p>
+      <input type="text" name="username" autocomplete="username" value="slotify-phone" hidden>
+      <label class="flabel">PIN<input class="inp" type="password" id="pin" inputmode="numeric" autocomplete="current-password" maxlength="12" required></label>
+      <button class="btn pri" type="submit">Sign in</button>
+      <p class="err-box" id="pinErr" role="alert" hidden></p>
+      <p class="muted small"><a href="#" id="toPair">Pair this phone again</a></p>
+    </form>
+
+    <form id="pairForm" novalidate hidden>
+      <p class="muted">First time on this phone? On the server PC, open <b>Phone access</b> and press <b>Make a pairing code</b>.</p>
+      <label class="flabel">Pairing code<input class="inp code-inp" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label>
+      <label class="flabel">Name for this phone<input class="inp" id="name" maxlength="40" autocomplete="off" placeholder="e.g. Owner's phone"></label>
+      <input type="text" name="username" autocomplete="username" value="slotify-phone" hidden>
+      <label class="flabel">Owner PIN<input class="inp" type="password" id="pairPin" inputmode="numeric" autocomplete="current-password" maxlength="12" required></label>
+      <button class="btn pri" type="submit">Pair and sign in</button>
+      <p class="err-box" id="pairErr" role="alert" hidden></p>
+    </form>
+
+    <p class="err-box" id="offErr" role="alert" hidden></p>
+  </div>
+</main>
+<script src="login.js"></script>
+</body>
+</html>

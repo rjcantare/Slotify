@@ -40,26 +40,33 @@
     <nav class="nav" aria-label="Main">
       <a href="#units" data-view="units" class="on" aria-current="page"><svg aria-hidden="true"><use href="#i-grid"/></svg>Units</a>
       <a href="#coins" data-view="coins"><svg aria-hidden="true"><use href="#i-coin"/></svg>Sales &amp; coins</a>
-      <a href="#tx" data-view="tx"><svg aria-hidden="true"><use href="#i-list"/></svg>Transactions</a>
-      <div class="sec">Settings</div>
-      <a href="#rates" data-view="rates"><svg aria-hidden="true"><use href="#i-tag"/></svg>Rates</a>
-      <a href="#policy" data-view="policy"><svg aria-hidden="true"><use href="#i-power"/></svg>PC &amp; coin slot policy</a>
-      <a href="#tablets" data-view="tablets"><svg aria-hidden="true"><use href="#i-tablet"/></svg>Tablet apps</a>
-      <div class="sec">Maintenance</div>
-      <a href="#setup" data-view="setup"><svg aria-hidden="true"><use href="#i-check"/></svg>Check Setup<span class="nb" id="setupBadge" hidden></span></a>
-      <a href="#system" data-view="system"><svg aria-hidden="true"><use href="#i-cloud"/></svg>Backup &amp; updates<span class="nb am dot" id="updateDot" hidden title="Update available"></span></a>
-      <a href="#health" data-view="health"><svg aria-hidden="true"><use href="#i-check"/></svg>Health</a>
+      <a href="#tx" data-view="tx" data-owner><svg aria-hidden="true"><use href="#i-list"/></svg>Transactions</a>
+      <div class="sec" data-owner>Settings</div>
+      <a href="#rates" data-view="rates" data-owner><svg aria-hidden="true"><use href="#i-tag"/></svg>Rates</a>
+      <a href="#policy" data-view="policy" data-owner><svg aria-hidden="true"><use href="#i-power"/></svg>PC &amp; coin slot policy</a>
+      <a href="#tablets" data-view="tablets" data-owner><svg aria-hidden="true"><use href="#i-tablet"/></svg>Tablet apps</a>
+      <a href="#phone" data-view="phone" data-owner><svg aria-hidden="true"><use href="#i-phone"/></svg>Phone access</a>
+      <div class="sec" data-owner>Maintenance</div>
+      <a href="#setup" data-view="setup" data-owner><svg aria-hidden="true"><use href="#i-check"/></svg>Check Setup<span class="nb" id="setupBadge" hidden></span></a>
+      <a href="#system" data-view="system" data-owner><svg aria-hidden="true"><use href="#i-cloud"/></svg>Backup &amp; updates<span class="nb am dot" id="updateDot" hidden title="Update available"></span></a>
+      <a href="#health" data-view="health" data-owner><svg aria-hidden="true"><use href="#i-check"/></svg>Health</a>
     </nav>
     <div class="status">
       <div class="l"><span class="live" id="liveDot"></span><span id="serverState">Connecting…</span></div>
       <div class="m" id="serverMeta">&nbsp;</div>
       <button class="theme-btn reconnect" id="reconnectBtn" type="button" hidden>↻ Reconnect to broker</button>
       <button class="theme-btn" id="themeBtn" type="button">☾ Dark mode</button>
+      <button class="theme-btn phone-only" id="signOutBtn" type="button" hidden>Sign out</button>
     </div>
   </aside>
 
   <main class="main" id="main">
     <div class="banner" id="banner" role="alert">Lost connection to the Slotify Server. Trying to reconnect…</div>
+    <nav class="mnav" aria-label="Pages">
+      <a href="#units" data-view="units"><svg aria-hidden="true"><use href="#i-grid"/></svg>Units</a>
+      <a href="#coins" data-view="coins"><svg aria-hidden="true"><use href="#i-coin"/></svg>Sales</a>
+      <button type="button" class="phone-only" id="mSignOut" hidden><svg aria-hidden="true"><use href="#i-lock"/></svg>Sign out</button>
+    </nav>
     <section class="view" id="view-units">
     <div class="top">
       <div><h1 id="greeting">Units</h1><div class="sub" id="subline">&nbsp;</div></div>
@@ -140,7 +147,7 @@
       </div>
     </section>
 
-    <section class="view" id="view-setup" hidden>
+    <section class="view" id="view-setup" data-owner hidden>
       <div class="top">
         <div><h1>Check Setup</h1><div class="sub" id="setupSub">Checks Mosquitto, the firewall, network, auto-detect, PCs, tablets and the coin box</div></div>
         <span class="sp"></span>
@@ -157,7 +164,7 @@
       </div>
     </section>
 
-    <section class="view" id="view-system" hidden>
+    <section class="view" id="view-system" data-owner hidden>
       <div class="top">
         <div><h1>Backup &amp; updates</h1><div class="sub">Keep your data safe and Slotify up to date</div></div>
       </div>
@@ -194,7 +201,7 @@
       </div>
     </section>
 
-    <section class="view" id="view-rates" hidden>
+    <section class="view" id="view-rates" data-owner hidden>
       <div class="top">
         <div><h1>Rates</h1><div class="sub" id="ratesSub">How much time each peso buys</div></div>
         <span class="sp"></span>
@@ -231,7 +238,7 @@
       </div>
     </section>
 
-    <section class="view" id="view-policy" hidden>
+    <section class="view" id="view-policy" data-owner hidden>
       <div class="top">
         <div><h1>PC &amp; coin slot policy</h1><div class="sub" id="polSub">What PCs do when time runs out, and coin slot protection</div></div>
         <span class="sp"></span>
@@ -296,7 +303,7 @@
       </div>
     </section>
 
-    <section class="view" id="view-tx" hidden>
+    <section class="view" id="view-tx" data-owner hidden>
       <div class="top">
         <div><h1>Transactions</h1><div class="sub" id="txSub">Everything on record: coins, admin actions, claims, rates and policy</div></div>
         <span class="sp"></span>
@@ -322,7 +329,7 @@
       </div>
     </section>
 
-    <section class="view" id="view-tablets" hidden>
+    <section class="view" id="view-tablets" data-owner hidden>
       <div class="top">
         <div><h1>Tablet apps</h1><div class="sub" id="tabSub">Apps customers can open on the tablets</div></div>
         <span class="sp"></span>
@@ -361,7 +368,7 @@
       </div>
     </section>
 
-    <section class="view" id="view-health" hidden>
+    <section class="view" id="view-health" data-owner hidden>
       <div class="top">
         <div><h1>Health</h1><div class="sub" id="hlSub">Broker, coin box, database and units</div></div>
         <span class="sp"></span>
@@ -382,6 +389,61 @@
         </div>
       </div>
     </section>
+    <section class="view" id="view-phone" data-owner hidden>
+      <div class="top">
+        <div><h1>Phone access</h1><div class="sub">Check and manage the shop from your phone, on the shop Wi-Fi</div></div>
+        <span class="sp"></span>
+      </div>
+      <div class="content">
+        <p class="err-box ph-warn" id="phBlocked" role="alert" hidden></p>
+        <div class="two">
+          <div>
+            <div class="card">
+              <div class="ch"><h3>Phone access</h3><span class="sp"></span><span class="tag t-slate" id="phState">Off</span></div>
+              <label class="tg">
+                <span class="ai t-violet"><svg aria-hidden="true"><use href="#i-phone"/></svg></span>
+                <span class="tx">Allow phones<small>Phones on this network can open the panel after pairing and typing the PIN</small></span>
+                <input type="checkbox" class="switch" id="phEnabled">
+              </label>
+              <div class="ph-addr" id="phAddrRow" hidden><span class="muted small">Address for phones</span><b id="phAddr" translate="no"></b></div>
+            </div>
+            <div class="card ph-gap">
+              <div class="ch"><h3>Pair a phone</h3></div>
+              <div class="ph-pair">
+                <p class="muted small" id="phPairHelp">On the phone, open the address above in the browser, then type this code, a name for the phone and the PIN.</p>
+                <div class="ph-code" id="phCode" aria-live="polite" translate="no">— — —</div>
+                <div class="muted small" id="phCodeLeft">&nbsp;</div>
+                <button class="btn pri" type="button" id="phMakeCode">Make a pairing code</button>
+              </div>
+            </div>
+            <div class="card ph-gap">
+              <div class="ch"><h3>Paired phones</h3><span class="sp"></span><button class="btn sm danger" type="button" id="phRemoveAll" hidden>Remove all</button></div>
+              <div class="tab-list" id="phList"></div>
+            </div>
+          </div>
+          <div>
+            <form class="card tab-pass" id="phPinForm" novalidate>
+              <div class="ch"><h3 id="phPinTitle">Owner PIN</h3></div>
+              <p class="muted small">Phones need this PIN to sign in. 6 to 12 digits. It is not the tablet admin password. Changing it signs out every phone.</p>
+              <input type="text" name="username" autocomplete="username" value="slotify-phone" hidden>
+              <label class="flabel">New PIN<input class="inp" type="password" id="phPin1" inputmode="numeric" autocomplete="new-password" maxlength="12"></label>
+              <label class="flabel">Repeat<input class="inp" type="password" id="phPin2" inputmode="numeric" autocomplete="new-password" maxlength="12"></label>
+              <button class="btn ink" type="submit">Save PIN</button>
+              <p class="err-box" id="phPinErr" role="alert" hidden></p>
+            </form>
+            <div class="card ph-gap">
+              <div class="ch"><h3>What phones may do</h3></div>
+              <label class="tg"><span class="tx">Add and remove time</span><input type="checkbox" class="switch" data-perm="addRemoveTime"></label>
+              <label class="tg"><span class="tx">Transfer and clear time</span><input type="checkbox" class="switch" data-perm="transferClearTime"></label>
+              <label class="tg"><span class="tx">Restart the Slotify app on units</span><input type="checkbox" class="switch" data-perm="restartApp"></label>
+              <label class="tg"><span class="tx">Reboot and shut down PCs<small>Off by default</small></span><input type="checkbox" class="switch" data-perm="powerPc"></label>
+              <p class="hint-box ph-hint">Phones can always see units and sales. Settings, updates, backups and this page are for the server PC only.</p>
+            </div>
+            <p class="hint-box ph-note">The shop network is plain HTTP. Use a Wi-Fi network that customers don't use, or turn phone access on only when you need it.</p>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -392,6 +454,7 @@
     <div class="confirm-row"><button class="btn ghost" value="no">Cancel</button><button class="btn danger fill" value="yes" id="confirmOk">Yes</button></div>
   </form>
 </dialog>
+<script src="auth.js"></script>
 <script src="app.js"></script>
 <script src="coins.js"></script>
 <script src="setup.js"></script>
@@ -401,5 +464,6 @@
 <script src="tx.js"></script>
 <script src="tablets.js"></script>
 <script src="health.js"></script>
+<script src="phone.js"></script>
 </body>
 </html>

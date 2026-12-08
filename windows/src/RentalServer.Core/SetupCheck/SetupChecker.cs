@@ -40,7 +40,23 @@ public static class SetupChecker
         CheckCoinBox(s, results);
         CheckSecurity(s, results);
         CheckClock(s, results);
+        CheckPhoneAccess(s, results);
         return results;
+    }
+
+    // ---- Phone access -------------------------------------------------------
+
+    private static void CheckPhoneAccess(SetupSnapshot s, List<SetupCheckResult> r)
+    {
+        if (!s.PhoneAccessOn) return;   // off by default: nothing to check
+        const string area = "Phone access";
+        const string title = "Firewall rule for phones (TCP 8090)";
+
+        r.Add(s.Firewall.WebPanelRuleOk == true
+            ? new(area, title, CheckStatus.Pass, "Phones on the shop network can reach the panel.")
+            : new(area, title, CheckStatus.Warn,
+                "Phone access is on, but the firewall rule for port 8090 is missing, so phones can't connect. The panel stays on this PC only.",
+                "Install the latest Slotify Server installer; it adds the rule \"RentalSystem Web Panel (8090)\"."));
     }
 
     // ---- Clock --------------------------------------------------------------

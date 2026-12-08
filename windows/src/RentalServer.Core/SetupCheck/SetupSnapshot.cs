@@ -29,7 +29,8 @@ public sealed record FirewallInfo(
     bool Readable,
     bool? FirewallOn,
     bool? MqttRuleOk,
-    bool? MdnsRuleOk);
+    bool? MdnsRuleOk,
+    bool? WebPanelRuleOk = null);
 
 /// <param name="Name">Adapter name as Windows shows it, e.g. "Ethernet" or "Wi-Fi".</param>
 public sealed record AdapterInfo(
@@ -92,4 +93,7 @@ public sealed record SetupSnapshot
 
     /// <summary>Closing-time enforcement is on (a wrong clock then blocks coins at the wrong time).</summary>
     public bool ClosingTimeOn { get; init; }
+
+    /// <summary>Phone access to the web panel is turned on (needs the 8090 firewall rule).</summary>
+    public bool PhoneAccessOn { get; init; }
 }

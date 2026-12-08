@@ -31,11 +31,14 @@ public static class SetupProbe
         IReadOnlyList<StationRecord> Stations,
         IReadOnlyList<AcceptorRecord> Acceptors,
         bool? DefaultAdminPassword,
-        bool ClosingTimeOn = false);
+        bool ClosingTimeOn = false,
+        bool PhoneAccessOn = false);
 
     // Names the server installer gives its firewall rules (windows/installer/server.iss).
     private const string MqttRuleName = "RentalSystem Broker (MQTT 1883)";
     private const string MdnsRuleName = "RentalSystem mDNS (UDP 5353)";
+    /// <summary>Firewall rule the installer adds for phone access to the web panel.</summary>
+    public const string WebPanelRuleName = "RentalSystem Web Panel (8090)";
 
     private static readonly string[] VirtualAdapterMarkers =
     {
@@ -102,7 +105,8 @@ public static class SetupProbe
                 .ToList(),
             DefaultAdminPassword = state.DefaultAdminPassword,
             ClockOffsetSeconds = ProbeClockOffsetSeconds(),
-            ClosingTimeOn = state.ClosingTimeOn
+            ClosingTimeOn = state.ClosingTimeOn,
+            PhoneAccessOn = state.PhoneAccessOn
         };
     }
 
@@ -216,7 +220,8 @@ public static class SetupProbe
                     Readable: true,
                     FirewallOn: firewallOn,
                     MqttRuleOk: RuleAllows(rules, MqttRuleName, current),
-                    MdnsRuleOk: RuleAllows(rules, MdnsRuleName, current)));
+                    MdnsRuleOk: RuleAllows(rules, MdnsRuleName, current),
+                    WebPanelRuleOk: RuleAllows(rules, WebPanelRuleName, current)));
             }
             finally
             {
@@ -229,6 +234,35 @@ public static class SetupProbe
         }
         finally
         {
+            Release(policy);
+        }
+    }
+
+    /// <summary>
+    /// True when the installer's inbound rule for the web panel port exists and
+    /// is enabled for the current network profile. False when missing or the
+    /// firewall can't be read (then the server stays loopback-only).
+    /// </summary>
+    public static bool WebPanelRuleAllowsInbound()
+    {
+        object? policy = null;
+        object? rules = null;
+        try
+        {
+            var type = Type.GetTypeFromProgID("HNetCfg.FwPolicy2");
+            if (type is null) return false;
+            policy = Activator.CreateInstance(type)!;
+            var current = Convert.ToInt32(Get(policy, "CurrentProfileTypes"), CultureInfo.InvariantCulture);
+            rules = Get(policy, "Rules")!;
+            return RuleAllows(rules, WebPanelRuleName, current);
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            Release(rules);
             Release(policy);
         }
     }

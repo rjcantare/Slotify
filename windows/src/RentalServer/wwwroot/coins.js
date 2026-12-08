@@ -39,7 +39,7 @@
 
   function show(view) {
     document.querySelectorAll("section.view").forEach(function (s) { s.hidden = s.id !== "view-" + view; });
-    document.querySelectorAll(".nav a[data-view]").forEach(function (a) {
+    document.querySelectorAll(".nav a[data-view], .mnav a[data-view]").forEach(function (a) {
       var on = a.dataset.view === view;
       a.classList.toggle("on", on);
       if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
@@ -51,7 +51,9 @@
   }
   function route() {
     var v = location.hash.replace("#", "");
-    show(document.getElementById("view-" + v) ? v : "units");
+    var sec = document.getElementById("view-" + v);
+    var ownerOnly = sec && sec.hasAttribute("data-owner") && document.documentElement.classList.contains("is-phone");
+    show(sec && !ownerOnly ? v : "units");
   }
   window.addEventListener("hashchange", route);
 
